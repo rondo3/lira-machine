@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.claude/
+*.tsbuildinfo
+# 公開しない参考ファイル
+*.mq5
