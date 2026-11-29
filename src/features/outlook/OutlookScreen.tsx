@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import type { AiView, AppData, Settings } from '../../data/storage';
 import { CURRENT_EDITION } from '../../data/assumptions';
 import { LineChart } from '../../components/LineChart';
-import { isoDate, num, pct, shortDate, signedYen, yen } from '../../format';
+import { isoDate, num, pct, shortDate, signedYen, toNum, yen } from '../../format';
 import { editionAiView, latestRecord, normalizeAiView, startOf } from '../../data/storage';
 import { TONTON_BAND, frequencyLabel, swapYield } from '../../domain';
 import type { ScenarioChoice } from './buildOutlook';
@@ -33,8 +33,6 @@ function Kv({ k, v, cls }: { k: string; v: ReactNode; cls?: string }) {
     </div>
   );
 }
-
-const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s));
 
 /** AIの見立て:AI点検で出してもらった2つの数字を入れる */
 function AiViewEditor({
@@ -134,7 +132,9 @@ function AiViewEditor({
 
 export function OutlookScreen({ data, settings, today, onSaveAiView, onResetAiView }: Props) {
   const [choice, setChoice] = useState<ScenarioChoice>('ai');
-  const [manualPct, setManualPct] = useState(-15);
+  // 打ったとおりの文字で持つ(全部消しても0にならない。空欄のあいだは0%として計算)
+  const [manualText, setManualText] = useState('-15');
+  const manualPct = toNum(manualText);
   const view = data.aiView ?? editionAiView();
   const o = buildOutlook({
     settings,
@@ -213,7 +213,7 @@ export function OutlookScreen({ data, settings, today, onSaveAiView, onResetAiVi
           <label className="field assume">
             <span>1年あたりのレートの変化</span>
             <div className="row">
-              <input type="number" step="1" value={Number.isFinite(manualPct) ? manualPct : ''} onChange={(e) => setManualPct(Number(e.target.value))} />
+              <input type="number" step="1" value={manualText} onChange={(e) => setManualText(e.target.value)} />
               <span className="unit">%/年(スワップは今のまま)</span>
             </div>
             <small>−15 なら、毎年15%ずつ下がる前提です。</small>

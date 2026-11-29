@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { Settings, StoredRecord } from '../../data/storage';
 import { startOf } from '../../data/storage';
 import { estimateDeposit, frequencyLabel } from '../../domain';
-import { isoDate, num, parseIsoDate } from '../../format';
+import { isoDate, num, parseIsoDate, toNum } from '../../format';
 import { CURRENT_EDITION } from '../../data/assumptions';
 
 interface Props {
@@ -14,8 +14,6 @@ interface Props {
   onSave: (r: StoredRecord) => void;
   onClose: () => void;
 }
-
-const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/,/g, '')));
 
 export function CheckinSheet({ settings, previous, onSave, onClose }: Props) {
   const [date, setDate] = useState(isoDate());

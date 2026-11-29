@@ -16,15 +16,13 @@ import {
   planEndDate,
   sw10kFromDaily,
 } from '../../domain';
-import { isoDate, longDate, shortDate } from '../../format';
+import { isoDate, longDate, shortDate, toNum } from '../../format';
 
 interface Props {
   data: AppData;
   settings: Settings;
   today: Date;
 }
-
-const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/,/g, '')));
 
 async function copyText(text: string): Promise<boolean> {
   try {

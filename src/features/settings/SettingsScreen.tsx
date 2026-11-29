@@ -8,7 +8,7 @@ import { DISCLAIMER } from '../../data/disclaimer';
 import { CURRENT_EDITION } from '../../data/assumptions';
 import type { Frequency } from '../../domain';
 import { dayNumber, monthlyAmount, planEndDate } from '../../domain';
-import { isoDate, longDate, num } from '../../format';
+import { isoDate, longDate, num, toNum } from '../../format';
 
 interface Props {
   initial: Settings;
@@ -25,6 +25,8 @@ const FREQS: { v: Frequency; label: string; unit: string }[] = [
 
 export function SettingsScreen({ initial, firstRun, onSave, onCancel }: Props) {
   const [s, setS] = useState<Settings>(initial);
+  // 入力欄は打ったとおりの文字で持つ(全部消しても0にならないように)
+  const [amountText, setAmountText] = useState(String(initial.amount));
   const [agreed, setAgreed] = useState(!firstRun);
   const amountOk = Number.isFinite(s.amount) && s.amount > 0;
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(s.startDate) && Number(s.startDate.slice(0, 4)) >= 2000;
@@ -101,11 +103,12 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel }: Props) {
           <span>{freq.unit}</span>
           <div className="row">
             <input
-              type="number"
               inputMode="numeric"
-              min={1}
-              value={Number.isFinite(s.amount) ? s.amount : ''}
-              onChange={(e) => setS({ ...s, amount: Number(e.target.value) })}
+              value={amountText}
+              onChange={(e) => {
+                setAmountText(e.target.value);
+                setS({ ...s, amount: toNum(e.target.value) });
+              }}
             />
             <span className="unit">円</span>
           </div>
