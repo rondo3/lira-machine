@@ -25,6 +25,7 @@ import {
   monthlyAmount,
   frequencyLabel,
   myNumbersText,
+  sw10kFromDaily,
   treeStage,
   nextStage,
   earnedBadges,
@@ -312,41 +313,43 @@ describe('9章 年1回の点検', () => {
   });
   const numbers = {
     startDate: '2026年1月1日',
+    endDate: '2035年12月31日',
     dayNo: 333,
-    yearNo: 1,
     buyRule: '毎月 10,000円',
-    monthly: 10000,
+    planTotal: 1_200_000,
     deposit: 110000,
     units: 32000,
     swapTotal: 13000,
-    swapUse: '受け取って貯める',
+    daySwap: 77,
     price: 3.15,
-    recordedOn: '11月28日',
+    asOf: '11月29日',
   };
-  const assumptions = { label: '2026年度版', dep1Pct: 18, dep1Years: 2, dep2Pct: 12, swapNowPct: 28, swapEndPct: 12, minYieldPct: 15 };
+
+  it('1日のスワップから、1万通貨あたりのスワップを出す', () => {
+    expect(sw10kFromDaily(77, 32000)).toBeCloseTo(24.06, 2);
+    expect(sw10kFromDaily(77, 0)).toBeNull();
+  });
 
   it('自分の数字', () => {
     expect(myNumbersText(numbers).split('\n')).toEqual([
-      '・始めた日:2026年1月1日(今日で333日目・1年目)',
-      '・1回の積立額:毎月 10,000円(1ヶ月あたり約10,000円)',
-      '・入金の合計(見積もり):約110,000円',
-      '・持っている量:32,000通貨(リラ)',
-      '・スワップの合計(受け取り済み分も含む):13,000円',
-      '・スワップの使い方:受け取って貯める',
-      '・記録したレート:3.15円(11月28日時点)',
+      '・始めた日:2026年1月1日(今日で333日目)',
+      '・積立:毎月 10,000円・レバレッジ1倍(10年で約1,200,000円)',
+      '・入金の合計:約110,000円',
+      '・持っている量:32,000通貨',
+      '・スワップの合計:13,000円',
+      '・1日のスワップ:77円',
+      '・レート:3.15円',
+      '(11月29日時点)',
     ]);
   });
 
-  it('AIに送る文章は、資料の趣旨+点検のお願い+自分の数字(資料の添付なしで使える)', () => {
-    const t = buildAiPrompt(numbers, assumptions);
-    expect(t.indexOf('【トルコリラマシーンのしくみとルール')).toBe(0);
-    expect(t).toContain('レバレッジ1倍');
-    expect(t).toContain('最大120万円');
-    expect(t).toContain('最初の2年が年18%、その後は年12%');
-    expect(t).toContain('今の約28%から12%へ');
-    expect(t).toContain('あなたは「トルコリラマシーン」の年1回の点検係です。上の【しくみとルール】に従って');
-    expect(t).not.toContain('添付スライド');
-    expect(t.trimEnd().endsWith('・記録したレート:3.15円(11月28日時点)')).toBe(true);
+  it('AIに送る文章は短く、10年後の予想だけを聞く', () => {
+    const t = buildAiPrompt(numbers);
+    expect(t).toContain('このまま続けた場合の2035年12月31日(開始から10年後)の予想');
+    expect(t).not.toContain('トルコリラマシーン');
+    expect(t).not.toContain('資料');
+    expect(t.length).toBeLessThan(400);
+    expect(t.trimEnd().endsWith('(11月29日時点)')).toBe(true);
     expect(t).not.toMatch(/買い時|買うべき|売るべき/);
   });
 });

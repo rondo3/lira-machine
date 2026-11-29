@@ -69,16 +69,19 @@ export interface StoredRecord extends CheckinRecord {
 
 export type PolicyView = 'calm' | 'rough' | 'unknown';
 
-/** 年1回の点検の記録。結論はユーザーが自分で選ぶ */
+/** 年1回の点検の記録(その時の数字)。結論はアプリでは記録しない */
 export interface StoredReview extends ReviewRecord {
   /** YYYY-MM-DD */
   date: string;
   price: number;
+  /** 1万通貨あたり(1日分のスワップと持っている量から計算) */
   sw10k: number;
   units: number;
   swapTotal: number;
-  /** トルコの政策についての、ユーザー自身の見方 */
-  policy: PolicyView;
+  /** 持っている全部の1日分のスワップ */
+  daySwap?: number;
+  /** トルコの政策についての、ユーザー自身の見方(任意) */
+  policy?: PolicyView;
   memo?: string;
 }
 

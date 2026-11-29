@@ -188,6 +188,10 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
         <MonthGrid monthNo={monthNo} />
       </section>
 
+      <button className="primary" onClick={onCheckin}>
+        {record ? '様子を記録する' : 'はじめて記録する'}
+      </button>
+
       <section className="card summary">
         <div className="kv">
           <span>始めた日</span>
@@ -213,7 +217,7 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
       {isReviewSeason(data, today, monthNo, completed) && (
         <button className="card season" onClick={onReview}>
           <strong>1月は、年に1回の点検の月です</strong>
-          <span>3つの目安を確かめて、今年の結論を自分で決めましょう ›</span>
+          <span>スワップの目安を確かめて、AIに10年後の予想を聞いてみましょう ›</span>
         </button>
       )}
 
@@ -226,10 +230,6 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
           </p>
         </section>
       )}
-
-      <button className="primary" onClick={onCheckin}>
-        {record ? '様子を記録する' : 'はじめて記録する'}
-      </button>
 
       {badges.length > 0 && (
         <section className="badges">

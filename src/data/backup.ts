@@ -51,16 +51,16 @@ function parseReview(v: unknown): StoredReview | null {
   if (!r || !isNum(r.year) || !isDate(r.date) || !isNum(r.price) || !isNum(r.sw10k) || !isNum(r.units) || !isNum(r.swapTotal)) return null;
   const decision = DECISIONS.find((d) => d === r.decision);
   const policy = POLICIES.find((p) => p === r.policy);
-  if (!decision || !policy) return null;
   return {
     year: r.year,
     date: r.date,
-    decision,
-    policy,
+    ...(decision ? { decision } : {}),
+    ...(policy ? { policy } : {}),
     price: r.price,
     sw10k: r.sw10k,
     units: r.units,
     swapTotal: r.swapTotal,
+    ...(isNum(r.daySwap) ? { daySwap: r.daySwap } : {}),
     ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: r.memo.slice(0, 2000) } : {}),
   };
 }

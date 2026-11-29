@@ -56,7 +56,8 @@ export interface CheckinRecord {
 
 export interface ReviewRecord {
   year: number;
-  decision: 'continue' | 'pause' | 'rethink';
+  /** 以前の版で選んだ結論(今の版では記録しない) */
+  decision?: 'continue' | 'pause' | 'rethink';
 }
 
 export type BadgeId =

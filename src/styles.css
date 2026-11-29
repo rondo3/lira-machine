@@ -702,6 +702,21 @@ textarea {
   font-size: 15px;
   white-space: nowrap;
 }
+.secondary.wide {
+  width: 100%;
+}
+.calc {
+  margin: 4px 0 0;
+  font-size: 14px;
+  background: #f8f4ea;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.calc small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
 .prompt-preview {
   margin-top: 10px;
   font-size: 13px;
