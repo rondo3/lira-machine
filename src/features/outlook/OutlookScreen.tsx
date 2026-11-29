@@ -185,14 +185,14 @@ export function OutlookScreen({ data, settings, today, onSaveAiView, onResetAiVi
         axisFormat={(v) => `${Math.round(v / 10000)}万`}
         series={[
           { name: '全部売ると', color: C_HAND, values: fc.timeline.map((m) => m.hand) },
-          { name: '入れたお金', color: C_OWN, values: fc.timeline.map((m) => m.own), dashed: true },
+          { name: '入れたお金', color: C_OWN, values: fc.timeline.map((m) => m.cost), dashed: true },
         ]}
       />
     );
   }
 
-  const diff = fc ? fc.hand - fc.own : 0;
-  const tonton = fc ? Math.abs(diff) <= fc.own * TONTON_BAND : false;
+  const diff = fc ? fc.hand - fc.cost : 0;
+  const tonton = fc ? Math.abs(diff) <= fc.cost * TONTON_BAND : false;
 
   return (
     <div className="screen">
@@ -250,7 +250,7 @@ export function OutlookScreen({ data, settings, today, onSaveAiView, onResetAiVi
               {man(fc.hand)}
             </div>
             <div className="sub">
-              入れたお金 {man(fc.own)}・差{' '}
+              入れたお金 {man(fc.cost)}・差{' '}
               <span className={tonton ? 'tonton' : diff >= 0 ? 'plus' : 'minus'}>{signedYen(diff)}</span>
               {tonton && <em className="chip">ほぼトントン</em>}
             </div>

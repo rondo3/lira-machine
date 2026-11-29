@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buyUnits,
   swapYield,
   swapIncome,
   evaluatePosition,
-  estimateFund,
-  monthlyFromDaily,
-  dailyFromMonthly,
   forecast,
   holdThenSell,
   halfLifeYears,
@@ -38,38 +34,6 @@ import a2026 from '../assumptions/2026.json';
 const near = (actual: number, expected: number, tol = 0.03) =>
   expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(tol);
 
-const TAX = 0.20315;
-
-describe('6.1 購入量', () => {
-  it('3.15円・1万円・1,000通貨刻み → 3,000通貨 / 0.3Lot / 9,450円 / 余り550円', () => {
-    const r = buyUnits(10000, 3.15, 1000);
-    expect(r.units).toBe(3000);
-    expect(r.lot).toBeCloseTo(0.3);
-    expect(r.used).toBeCloseTo(9450);
-    expect(r.remain).toBeCloseTo(550);
-  });
-  it('1,000通貨刻みで買えるのはレート10円以下のとき', () => {
-    expect(buyUnits(10000, 10, 1000).units).toBe(1000);
-    expect(buyUnits(10000, 10.01, 1000).units).toBe(0);
-  });
-  it('1通貨刻み', () => {
-    expect(buyUnits(460, 3.15, 1).units).toBe(146);
-  });
-  it('レート0以下は買えない', () => {
-    expect(buyUnits(10000, 0).units).toBe(0);
-  });
-});
-
-describe('営業日換算', () => {
-  it('毎営業日300円 → 月約6,525円', () => {
-    expect(monthlyFromDaily(300)).toBeCloseTo(6525);
-  });
-  it('月1万円 → 1日460円', () => {
-    expect(dailyFromMonthly(10000)).toBe(459);
-    expect(Math.round(10000 / (261 / 12))).toBe(460);
-  });
-});
-
 describe('6.4 スワップ', () => {
   it('24円・3.15円 → 年利 約27.8%', () => {
     expect(swapYield(24, 3.15)).toBeCloseTo(0.278, 3);
@@ -82,91 +46,67 @@ describe('6.4 スワップ', () => {
   });
 });
 
-describe('6.2 / 6.3 評価・トントン・購入費用', () => {
-  it('KEEP:手元 = 評価額 + スワップ×(1−税)', () => {
-    const r = evaluatePosition({ units: 100000, price: 3, cost: 330000, swap: 40000, tax: TAX, swapUse: 'KEEP' });
+describe('6.2 / 6.3 評価・トントン・購入費用(税金は考えない)', () => {
+  it('全部売ると = 評価額 + スワップの合計', () => {
+    const r = evaluatePosition({ units: 100000, price: 3, cost: 330000, swap: 40000 });
     expect(r.value).toBe(300000);
-    expect(r.hand).toBeCloseTo(300000 + 40000 * (1 - TAX));
-    expect(r.own).toBe(330000);
-    expect(r.tonton).toBe(true); // 差 約+1,874円
+    expect(r.hand).toBe(340000);
+    expect(r.diff).toBe(10000);
+    expect(r.tonton).toBe(true); // 差 +3.0%
     expect(r.machineCost).toBe(290000);
     expect(r.recoverRate).toBeCloseTo(40000 / 330000);
   });
   it('±5%を超えるとトントンではない', () => {
-    const r = evaluatePosition({ units: 100000, price: 2.5, cost: 330000, swap: 0, tax: TAX, swapUse: 'KEEP' });
+    const r = evaluatePosition({ units: 100000, price: 2.5, cost: 330000, swap: 0 });
     expect(r.tonton).toBe(false);
     expect(r.diff).toBeCloseTo(-80000);
   });
   it('購入費用が0以下なら回収済み', () => {
-    const r = evaluatePosition({ units: 1, price: 1, cost: 100, swap: 150, tax: TAX, swapUse: 'KEEP' });
+    const r = evaluatePosition({ units: 1, price: 1, cost: 100, swap: 150 });
     expect(r.machineCost).toBe(-50);
-  });
-  it('FUND:own/pool を推定し、手入力で上書きできる', () => {
-    const est = estimateFund(1_000_000, 100_000, TAX);
-    expect(est.own).toBeCloseTo(1_000_000 - 100_000 * (1 - TAX));
-    expect(est.pool).toBeCloseTo(0);
-    const r = evaluatePosition({
-      units: 300000, price: 3, cost: 1_000_000, swap: 100_000, tax: TAX, swapUse: 'FUND', own: 900_000, pool: 5_000,
-    });
-    expect(r.own).toBe(900_000);
-    expect(r.hand).toBe(905_000);
   });
 });
 
-describe('8章 参考となる試算値(mq5の計算を正とする)', () => {
+describe('8章 参考となる試算値(mq5の計算を正とする・税金は考えない)', () => {
   const r = forecast({
-    start: { units: 0, cost: 0, swap: 0, own: 0, pool: 0 },
+    start: { units: 0, cost: 0, swap: 0 },
     price: 3.15,
     sw10k: 24.5,
     months: 120,
     monthly: 10000,
-    step: 1,
-    swapUse: 'KEEP',
-    tax: TAX,
     scenario: { kind: 'ai', dep1: 0.18, dep2: 0.12, dep1Years: 2, swapEnd: 0.12 },
   });
 
   it('10年後のレート 約0.762円', () => near(r.endPrice, 0.762));
   it('10年後の評価額 約66.9万円', () => near(r.value, 669_000));
   it('10年の累計スワップ 約72.8万円', () => near(r.swap, 728_000));
-  it('総投資額 約120万円', () => near(r.cost, 1_200_000, 0.01));
-  it('全部売ると(税引後)約124.9万円・ほぼトントン', () => {
-    near(r.hand, 1_249_000);
-    expect(Math.abs(r.hand - r.own)).toBeLessThanOrEqual(r.own * 0.05);
+  it('総投資額 120万円', () => expect(r.cost).toBeCloseTo(1_200_000));
+  it('全部売ると 約139.7万円(評価額+スワップの合計)', () => {
+    near(r.hand, 1_397_000);
+    expect(r.hand).toBeCloseTo(r.value + r.swap);
   });
   it('10年後の月額スワップ 約6,590円', () => near(r.monthSwap, 6_590));
   it('最終月のスワップ利回りは12%', () => expect(r.endYield).toBeCloseTo(0.12));
   it('timeline は120ヶ月分', () => expect(r.timeline).toHaveLength(120));
 
-  it('70歳(さらに10年保有・年12%下落)で売った場合の差 約−7.1万円', () => {
-    const h = holdThenSell({
-      units: r.units, price: r.endPrice, swap: r.swap, own: r.own, years: 10, d: 0.12, y: 0.12, tax: TAX,
-    });
-    near(h.diff, -70_500, 0.05);
+  it('70歳(さらに10年保有・年12%下落・利回り12%)で売った場合の差 約+17万円', () => {
+    const h = holdThenSell({ units: r.units, price: r.endPrice, swap: r.swap, cost: r.cost, years: 10, d: 0.12, y: 0.12 });
+    near(h.diff, 170_000, 0.05);
   });
 });
 
 describe('forecast のそのほか', () => {
-  const base = {
-    start: { units: 0, cost: 0, swap: 0, own: 0, pool: 0 },
-    price: 3.15, sw10k: 24.5, months: 120, monthly: 10000, step: 0, tax: TAX,
-  } as const;
+  const base = { start: { units: 0, cost: 0, swap: 0 }, price: 3.15, sw10k: 24.5, months: 120, monthly: 10000 } as const;
 
   it('一定の変化率0%なら、レートもスワップ利回りも変わらない', () => {
-    const r = forecast({ ...base, swapUse: 'KEEP', scenario: { kind: 'constant', annual: 0 } });
+    const r = forecast({ ...base, scenario: { kind: 'constant', annual: 0 } });
     expect(r.endPrice).toBeCloseTo(3.15);
     expect(r.endYield).toBeCloseTo(swapYield(24.5, 3.15));
   });
-  it('FUND では自分で入れるお金が総投資額より少なくなる', () => {
-    const ai = { kind: 'ai', dep1: 0.18, dep2: 0.12, dep1Years: 2, swapEnd: 0.12 } as const;
-    const keep = forecast({ ...base, swapUse: 'KEEP', scenario: ai });
-    const fund = forecast({ ...base, swapUse: 'FUND', scenario: ai });
-    expect(fund.own).toBeLessThan(fund.cost);
-    expect(fund.cost).toBeCloseTo(keep.cost);
-  });
-  it('今月分が済んでいれば最初の購入をしない', () => {
-    const r = forecast({ ...base, months: 1, skipFirstBuy: true, swapUse: 'KEEP', scenario: { kind: 'constant', annual: 0 } });
+  it('最初の月だけ買う金額を変えられる(今月分が済んでいれば0)', () => {
+    const r = forecast({ ...base, months: 1, firstBuyAmount: 0, scenario: { kind: 'constant', annual: 0 } });
     expect(r.units).toBe(0);
+    expect(r.cost).toBe(0);
   });
 });
 
@@ -181,9 +121,9 @@ describe('6.7 完成後の減り方', () => {
   it('下落しないなら半分にならない', () => {
     expect(halfLifeYears(0)).toBe(Infinity);
   });
-  it('税引後利回りと下落率の比較(推奨ではなく比較結果のみ)', () => {
-    expect(compareYieldAndDecline(0.2, 0.12, TAX)).toBe('yield-higher');
-    expect(compareYieldAndDecline(0.12, 0.12, TAX)).toBe('decline-higher');
+  it('利回りと下落率の比較(推奨ではなく比較結果のみ)', () => {
+    expect(compareYieldAndDecline(0.2, 0.12)).toBe('yield-higher');
+    expect(compareYieldAndDecline(0.12, 0.12)).toBe('even');
   });
 });
 
@@ -281,14 +221,6 @@ describe('9章 年1回の点検', () => {
   it('マイナスなら「止める」目安', () => {
     expect(checkReview({ price: 3.15, sw10k: -1 }).negativeSwap).toBe(true);
   });
-  it('文面に売買をすすめる言葉を含まない', () => {
-    const all = [
-      ...checkReview({ price: 3.15, sw10k: 24 }).messages,
-      ...checkReview({ price: 3.15, sw10k: 12 }).messages,
-      ...checkReview({ price: 3.15, sw10k: -1 }).messages,
-    ].join('');
-    expect(all).not.toMatch(/買い時|買うべき|売るべき|今が/);
-  });
   const numbers = {
     startDate: '2026年1月1日',
     years: 10,
@@ -349,6 +281,6 @@ describe('年度版 2026', () => {
   it('前提数値', () => {
     expect(a2026.price).toBe(3.15);
     expect(a2026.ai).toMatchObject({ dep1Pct: 18, dep2Pct: 12, swapEndPct: 12 });
-    expect(a2026.taxRatePct).toBe(20.315);
+    expect(a2026.sw10k).toBe(24);
   });
 });

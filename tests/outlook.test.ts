@@ -8,7 +8,6 @@ const settings: Settings = {
   startDate: '2026-01-01',
   frequency: 'daily',
   amount: 460,
-  swapUse: 'KEEP',
 };
 
 const rec = (date: string, units: number, swapTotal: number, price: number): StoredRecord => ({
@@ -37,14 +36,14 @@ describe('見通し', () => {
     expect(o.firstMonthNo).toBe(11);
     expect(o.fc!.timeline).toHaveLength(110);
     // 今月の残り(11/30 月曜の1日分)だけ最初に買う
-    expect(o.fc!.timeline[0].own - 237 * 460).toBeCloseTo(460, 0);
+    expect(o.fc!.timeline[0].cost - 237 * 460).toBeCloseTo(460, 0);
   });
 
   it('毎月1万円なら、今月分が済んでいれば最初の購入は0', () => {
     const monthly: Settings = { ...settings, frequency: 'monthly', amount: 10000 };
     const o = buildOutlook({ ...base, settings: monthly, records: [rec('2026-11-28', 32000, 13000, 3.15)], today: new Date(2026, 10, 28) });
-    expect(o.fc!.timeline[0].own).toBe(110000);
-    expect(o.fc!.timeline[1].own).toBe(120000);
+    expect(o.fc!.timeline[0].cost).toBe(110000);
+    expect(o.fc!.timeline[1].cost).toBe(120000);
     expect(o.fc!.cost).toBeCloseTo(1_200_000, -1);
   });
 

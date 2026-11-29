@@ -35,27 +35,3 @@ export function nextStage(monthNo: number): { stage: TreeStage; inMonths: number
   return next ? { stage: next, inMonths: next.fromMonth - monthNo } : null;
 }
 
-export function progressRatio(monthNo: number, planMonths = PLAN_MONTHS): number {
-  return Math.max(0, Math.min(1, monthNo / planMonths));
-}
-
-// ---------------------------------------------------------------
-// 記録の形(バッジは作らない:2026-11-29 決定)
-// ---------------------------------------------------------------
-
-export interface CheckinRecord {
-  /** YYYY-MM-DD */
-  date: string;
-  /** 持っている量(通貨) */
-  units: number;
-  /** スワップの合計(受け取り済みも含む) */
-  swapTotal: number;
-  /** その時のレート(任意) */
-  price?: number;
-}
-
-export interface ReviewRecord {
-  year: number;
-  /** 以前の版で選んだ結論(今の版では記録しない) */
-  decision?: 'continue' | 'pause' | 'rethink';
-}

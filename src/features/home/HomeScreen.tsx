@@ -5,7 +5,6 @@ import type { AppData, Settings, StoredRecord } from '../../data/storage';
 import { latestRecord, startOf } from '../../data/storage';
 import {
   PLAN_MONTHS,
-  NO_TAX,
   dayNumber,
   estimateDeposit,
   evaluatePosition,
@@ -62,17 +61,8 @@ function MonthGrid({ monthNo }: { monthNo: number }) {
 }
 
 function Numbers({ record, settings }: { record: StoredRecord; settings: Settings }) {
-  const tax = NO_TAX;
   const cost = record.cost ?? estimateDeposit(startOf(settings), parseIsoDate(record.date), settings.frequency, settings.amount);
-  const pos = evaluatePosition({
-    units: record.units,
-    price: record.price,
-    cost,
-    swap: record.swapTotal,
-    tax,
-    swapUse: settings.swapUse,
-    own: record.own,
-  });
+  const pos = evaluatePosition({ units: record.units, price: record.price, cost, swap: record.swapTotal });
   const income = swapIncome(record.units, record.sw10k);
   const recovered = Math.max(0, Math.min(1, pos.recoverRate));
 
@@ -113,7 +103,7 @@ function Numbers({ record, settings }: { record: StoredRecord; settings: Setting
         </div>
         <div className="kv">
           <span>入れたお金</span>
-          <span>{yen(pos.own)}</span>
+          <span>{yen(cost)}</span>
         </div>
         <div className="kv">
           <span>入金との差</span>

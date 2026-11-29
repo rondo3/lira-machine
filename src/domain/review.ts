@@ -1,4 +1,4 @@
-// 年1回の点検(CLAUDE.md 9章)。
+// AIで点検(CLAUDE.md 9章・15.2)。
 // 表示するのは「目安」との比較結果だけ。売買をすすめる言葉は使わない。
 
 import { swapYield } from './basics';
@@ -16,28 +16,13 @@ export interface ReviewCheckResult {
   belowMinYield: boolean;
   /** スワップがマイナス(支払い)になっている */
   negativeSwap: boolean;
-  /** 画面に出す短い文 */
-  messages: string[];
 }
 
 export function checkReview(r: ReviewCheckInput): ReviewCheckResult {
   const minYield = r.minYield ?? 0.15;
   const y = swapYield(r.sw10k, r.price);
   const negativeSwap = r.sw10k < 0;
-  const belowMinYield = !negativeSwap && y < minYield;
-  const messages: string[] = [];
-  if (negativeSwap) {
-    messages.push('スワップがマイナスです。ルールでは「新しく買うのを止める」目安にあたります。');
-  } else if (belowMinYield) {
-    messages.push(
-      `スワップの年利が${(minYield * 100).toFixed(0)}%を下回っています。ルールでは「新しく買うのを休む」目安にあたります。`,
-    );
-  } else {
-    messages.push(`スワップの年利は${(minYield * 100).toFixed(0)}%以上です。目安の範囲内です。`);
-  }
-  messages.push('トルコの政策(インフレ中の利下げが続いていないか)は、ご自身で確かめてください。');
-  messages.push('少し値下がりしただけ、見立てが少し悪くなっただけでは、やめないという考え方です。');
-  return { yield: y, belowMinYield, negativeSwap, messages };
+  return { yield: y, belowMinYield: !negativeSwap && y < minYield, negativeSwap };
 }
 
 /** 持っている全部の1日分のスワップから、1万通貨あたりのスワップ(円/日)を出す */

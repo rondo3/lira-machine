@@ -1,7 +1,7 @@
 // データの書き出し(控えのファイル)と読み込み。
 // 読み込むファイルは信用せず、知っている項目だけを取り出して確かめる。
 
-import type { AppData, PolicyView, StoredRecord, StoredReview } from './storage';
+import type { AppData, StoredRecord, StoredReview } from './storage';
 import { normalizeAiView, normalizeSettings } from './storage';
 
 export const BACKUP_APP = 'lira-machine';
@@ -39,29 +39,21 @@ function parseRecord(v: unknown): StoredRecord | null {
     price: r.price,
     sw10k: r.sw10k,
     ...(isNum(r.cost) && r.cost > 0 ? { cost: r.cost } : {}),
-    ...(isNum(r.own) && r.own > 0 ? { own: r.own } : {}),
   };
 }
 
-const DECISIONS = ['continue', 'pause', 'rethink'] as const;
-const POLICIES: PolicyView[] = ['calm', 'rough', 'unknown'];
-
+/** 点検の記録(以前の版の結論やメモなどは読み捨てる) */
 function parseReview(v: unknown): StoredReview | null {
   const r = obj(v);
   if (!r || !isNum(r.year) || !isDate(r.date) || !isNum(r.price) || !isNum(r.sw10k) || !isNum(r.units) || !isNum(r.swapTotal)) return null;
-  const decision = DECISIONS.find((d) => d === r.decision);
-  const policy = POLICIES.find((p) => p === r.policy);
   return {
     year: r.year,
     date: r.date,
-    ...(decision ? { decision } : {}),
-    ...(policy ? { policy } : {}),
     price: r.price,
     sw10k: r.sw10k,
     units: r.units,
     swapTotal: r.swapTotal,
     ...(isNum(r.daySwap) ? { daySwap: r.daySwap } : {}),
-    ...(typeof r.memo === 'string' && r.memo.trim() ? { memo: r.memo.slice(0, 2000) } : {}),
   };
 }
 

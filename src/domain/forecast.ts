@@ -1,11 +1,11 @@
-// 10年後の予想(CLAUDE.md 6.6)と、完成後の減り方(6.7)。
+// 先の予想(CLAUDE.md 6.6)と、完成後の減り方(6.7)。税金は考えない。
 // mq5 の Forecast() と同じ手順:毎月「購入 → スワップ加算 → レート下落」。
 
-import type { SwapUse } from './basics';
 import { swapYield } from './basics';
 
 export type Scenario =
   | {
+      /** AIの見立て:最初の数年は大きく下がり、スワップ利回りは最終月まで直線的に下がる */
       kind: 'ai';
       /** 最初の数年の年間下落率(0.18 など) */
       dep1: number;
@@ -13,11 +13,11 @@ export type Scenario =
       dep2: number;
       /** dep1 を使う年数 */
       dep1Years: number;
-      /** 最終月のスワップ利回り(0.12 など)。今の水準からここまで直線的に下がる */
+      /** 最終月のスワップ利回り(0.12 など) */
       swapEnd: number;
     }
   | {
-      /** 年間変化率が一定(スワップ利回りは今のまま)。過去1年の変化率・手入力の両方に使う */
+      /** 自分で決める:年間変化率が一定(スワップ利回りは今のまま) */
       kind: 'constant';
       /** 年間変化率(-0.15 なら毎年15%下落) */
       annual: number;
@@ -25,10 +25,10 @@ export type Scenario =
 
 export interface ForecastState {
   units: number;
+  /** 入れたお金の合計 */
   cost: number;
+  /** スワップの合計 */
   swap: number;
-  own: number;
-  pool: number;
 }
 
 export interface ForecastInput {
@@ -42,14 +42,8 @@ export interface ForecastInput {
   months: number;
   /** 1ヶ月の積立額 */
   monthly: number;
-  /** 購入の刻み。<=0 なら切り捨てない(らくつむの毎営業日積立の近似) */
-  step: number;
-  /** 今月分はもう買い終わっている */
-  skipFirstBuy?: boolean;
-  /** 今月だけ買う金額を変える(毎営業日積立で、今月の残りの日数分だけ買うときなど) */
+  /** 今月だけ買う金額を変える(今月の残りの積立分だけ買うとき) */
   firstBuyAmount?: number;
-  swapUse: SwapUse;
-  tax: number;
   scenario: Scenario;
 }
 
@@ -63,9 +57,7 @@ export interface ForecastMonth {
   value: number;
   /** その月のスワップ利回り */
   yield: number;
-  /** 入金の合計(FUND では自分で入れたお金) */
-  own: number;
-  /** その月末に全部売ったときの手元(税引後) */
+  /** その月末に全部売ったときの手元(評価額 + スワップの合計) */
   hand: number;
 }
 
@@ -84,35 +76,21 @@ export function forecast(f: ForecastInput): ForecastResult {
   const y0 = swapYield(f.sw10k, f.price);
   const months = Math.max(1, Math.floor(f.months));
   const K = Math.max(1, months - 1);
-  let { units, cost, swap, own, pool } = f.start;
+  let { units, cost, swap } = f.start;
   let price = f.price;
   let y = y0;
   const timeline: ForecastMonth[] = [];
 
   for (let k = 0; k < months; k++) {
-    if (!(k === 0 && f.skipFirstBuy)) {
-      const amount = k === 0 && f.firstBuyAmount != null ? Math.max(0, f.firstBuyAmount) : f.monthly;
-      const raw = amount / price;
-      const add = f.step > 0 ? Math.floor(raw / f.step + 1e-9) * f.step : raw;
-      const c = add * price;
-      units += add;
-      cost += c;
-      if (f.swapUse === 'FUND') {
-        const pay = Math.min(pool, c);
-        pool -= pay;
-        own += c - pay;
-      } else {
-        own += c;
-      }
-    }
+    const amount = k === 0 && f.firstBuyAmount != null ? Math.max(0, f.firstBuyAmount) : f.monthly;
+    units += amount / price;
+    cost += amount;
 
     y = f.scenario.kind === 'ai' ? y0 + ((f.scenario.swapEnd - y0) * Math.min(k, K)) / K : y0;
-    const s = (units * price * y) / 12;
-    swap += s;
-    if (f.swapUse === 'FUND') pool += s * (1 - f.tax);
+    swap += (units * price * y) / 12;
 
-    const handNow = units * price + (f.swapUse === 'FUND' ? pool : swap * (1 - f.tax));
-    timeline.push({ k, price, units, cost, swap, value: units * price, yield: y, own, hand: handNow });
+    const value = units * price;
+    timeline.push({ k, price, units, cost, swap, value, yield: y, hand: value + swap });
 
     let d =
       f.scenario.kind === 'ai'
@@ -125,16 +103,13 @@ export function forecast(f: ForecastInput): ForecastResult {
   }
 
   const value = units * price;
-  const hand = value + (f.swapUse === 'FUND' ? pool : swap * (1 - f.tax));
   return {
     units,
     cost,
     swap,
-    own,
-    pool,
     endPrice: price,
     value,
-    hand,
+    hand: value + swap,
     endYield: y,
     monthSwap: ((units * price * y) / 365) * 30,
     timeline,
@@ -158,28 +133,26 @@ export function halfLifeYears(d: number): number {
 }
 
 /**
- * 判断の目安の比較:税引後スワップ利回り と 年間下落率。
+ * 判断の目安の比較:スワップ利回り と 年間下落率。
  * 推奨ではなく、どちらが大きいかという比較結果だけを返す。
  */
-export function compareYieldAndDecline(y: number, d: number, tax: number): 'yield-higher' | 'decline-higher' | 'even' {
-  const net = y * (1 - tax);
-  if (Math.abs(net - d) < 1e-9) return 'even';
-  return net > d ? 'yield-higher' : 'decline-higher';
+export function compareYieldAndDecline(y: number, d: number): 'yield-higher' | 'decline-higher' | 'even' {
+  if (Math.abs(y - d) < 1e-9) return 'even';
+  return y > d ? 'yield-higher' : 'decline-higher';
 }
 
 export interface HoldInput {
   units: number;
   price: number;
-  /** 完成時までの累計スワップ(税引前) */
+  /** 完成時までのスワップの合計 */
   swap: number;
-  /** 入金の合計 */
-  own: number;
+  /** 入れたお金の合計 */
+  cost: number;
   years: number;
   /** 年間下落率 */
   d: number;
   /** スワップ利回り(一定) */
   y: number;
-  tax: number;
 }
 
 /** 完成後、積立せずに持ち続けて years 年後に全部売った場合 */
@@ -191,6 +164,6 @@ export function holdThenSell(h: HoldInput) {
     price *= Math.pow(1 - h.d, 1 / 12);
   }
   const value = h.units * price;
-  const hand = value + swap * (1 - h.tax);
-  return { price, value, swap, hand, diff: hand - h.own };
+  const hand = value + swap;
+  return { price, value, swap, hand, diff: hand - h.cost };
 }

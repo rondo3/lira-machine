@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "phone": "vite build && vite preview --host",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b"
