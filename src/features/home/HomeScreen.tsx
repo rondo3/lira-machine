@@ -2,21 +2,24 @@
 // 表示するのは記録の計算結果だけ。売買をすすめる言葉は出さない。
 
 import type { AppData, Settings, StoredRecord } from '../../data/storage';
-import { latestRecord } from '../../data/storage';
+import { latestRecord, startOf } from '../../data/storage';
 import {
   PLAN_MONTHS,
+  dayNumber,
   earnedBadges,
   estimateDeposit,
   evaluatePosition,
+  frequencyLabel,
   isCompleted,
   monthNumber,
   nextStage,
   swapIncome,
   treeStage,
+  yearNumber,
 } from '../../domain';
 import type { TreeMood } from '../../components/Tree';
 import { Tree } from '../../components/Tree';
-import { num, parseIsoDate, pct, shortDate, signedYen, yen } from '../../format';
+import { longDate, num, parseIsoDate, pct, shortDate, signedYen, yen } from '../../format';
 
 interface Props {
   data: AppData;
@@ -60,7 +63,7 @@ function MonthGrid({ monthNo }: { monthNo: number }) {
 
 function Numbers({ record, settings }: { record: StoredRecord; settings: Settings }) {
   const tax = settings.taxPct / 100;
-  const cost = record.cost ?? estimateDeposit(settings.start, parseIsoDate(record.date), settings.daily);
+  const cost = record.cost ?? estimateDeposit(startOf(settings), parseIsoDate(record.date), settings.frequency, settings.amount);
   const pos = evaluatePosition({
     units: record.units,
     price: record.price,
@@ -82,6 +85,25 @@ function Numbers({ record, settings }: { record: StoredRecord; settings: Setting
           <small>円/月</small>
         </div>
         <div className="sub">1日 {num(income.day)}円・1年 {num(income.year)}円(税引前の目安)</div>
+      </section>
+
+      <section className="card">
+        <div className="kv">
+          <span>持っている量</span>
+          <span>{num(record.units)} 通貨</span>
+        </div>
+        <div className="kv">
+          <span>平均の買値</span>
+          <span>{record.units > 0 ? `${(cost / record.units).toFixed(3)}円` : '—'}</span>
+        </div>
+        <div className="kv">
+          <span>評価額(レート {record.price}円)</span>
+          <span>{yen(pos.value)}</span>
+        </div>
+        <div className="kv">
+          <span>スワップの合計(税引前)</span>
+          <span>{yen(record.swapTotal)}</span>
+        </div>
       </section>
 
       <section className="card">
@@ -129,13 +151,15 @@ export function isReviewSeason(data: AppData, today: Date, monthNo: number, comp
 }
 
 export function HomeScreen({ data, settings, today, mood, message, onCheckin, onReview, onTapTree }: Props) {
-  const monthNo = monthNumber(settings.start, today);
-  const completed = isCompleted(settings.start, today);
+  const start = startOf(settings);
+  const monthNo = monthNumber(start, today);
+  const days = dayNumber(start, today);
+  const completed = isCompleted(start, today);
   const stage = treeStage(monthNo);
   const next = nextStage(monthNo);
   const record = latestRecord(data.records);
+  const depositNow = estimateDeposit(start, today, settings.frequency, settings.amount);
   const badges = earnedBadges({
-    start: settings.start,
     monthNo,
     completed,
     records: data.records,
@@ -162,6 +186,28 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
         </div>
         {next && monthNo > 0 && <div className="next">あと {next.inMonths}ヶ月で「{next.stage.name}」</div>}
         <MonthGrid monthNo={monthNo} />
+      </section>
+
+      <section className="card summary">
+        <div className="kv">
+          <span>始めた日</span>
+          <span>{longDate(settings.startDate)}</span>
+        </div>
+        <div className="kv">
+          <span>今日で</span>
+          <strong>
+            {days > 0 ? `${num(days)}日目` : 'はじまる前'}
+            {days > 0 && <small>({yearNumber(monthNo)}年目)</small>}
+          </strong>
+        </div>
+        <div className="kv">
+          <span>積立のしかた</span>
+          <span>{frequencyLabel(settings.frequency, settings.amount)}</span>
+        </div>
+        <div className="kv">
+          <span>入れたお金(ルールからの見積もり)</span>
+          <span>{yen(depositNow)}</span>
+        </div>
       </section>
 
       {isReviewSeason(data, today, monthNo, completed) && (

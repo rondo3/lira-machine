@@ -2,7 +2,6 @@
 // 木は「経過月数」だけで育つ。金額やレートでは育ち方が変わらない。
 // 放っておいても弱らない・枯れない。
 
-import type { YearMonth } from './calendar';
 import { PLAN_MONTHS } from './calendar';
 
 export type TreeStageId = 'seed' | 'sprout' | 'seedling' | 'young' | 'tree' | 'big' | 'complete';
@@ -90,7 +89,6 @@ export const BADGES: Record<BadgeId, Badge> = {
 };
 
 export interface BadgeInput {
-  start: YearMonth;
   monthNo: number;
   completed: boolean;
   records: CheckinRecord[];

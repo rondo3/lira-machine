@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildOutlook, historyAnnualChange } from '../src/features/outlook/buildOutlook';
+import { buildOutlook, historyAnnualChange, monthLabelYM } from '../src/features/outlook/buildOutlook';
 import type { Settings, StoredRecord } from '../src/data/storage';
 import { CURRENT_EDITION } from '../src/data/assumptions';
 
 const settings: Settings = {
-  start: { year: 2026, month: 1 },
-  daily: 460,
+  startDate: '2026-01-01',
+  frequency: 'daily',
+  amount: 460,
   swapUse: 'KEEP',
   taxPct: 20.315,
   dropThresholdPct: 10,
@@ -38,10 +39,23 @@ describe('見通し', () => {
     expect(o.fc!.timeline[0].own - 237 * 460).toBeCloseTo(460, 0);
   });
 
+  it('毎月1万円なら、今月分が済んでいれば最初の購入は0', () => {
+    const monthly: Settings = { ...settings, frequency: 'monthly', amount: 10000 };
+    const o = buildOutlook({ ...base, settings: monthly, records: [rec('2026-11-28', 32000, 13000, 3.15)], today: new Date(2026, 10, 28) });
+    expect(o.fc!.timeline[0].own).toBe(110000);
+    expect(o.fc!.timeline[1].own).toBe(120000);
+    expect(o.fc!.cost).toBeCloseTo(1_200_000, -1);
+  });
+
+  it('グラフの見出し:月の途中に始めても、その月の年月', () => {
+    expect(monthLabelYM(new Date(2026, 0, 15), 1)).toEqual({ year: 2026, month: 1 });
+    expect(monthLabelYM(new Date(2026, 0, 15), 13)).toEqual({ year: 2027, month: 1 });
+  });
+
   it('完成後は予想せず、これからの減り方だけ', () => {
     const o = buildOutlook({
       ...base,
-      settings: { ...settings, start: { year: 2016, month: 1 } },
+      settings: { ...settings, startDate: '2016-01-01' },
       records: [rec('2026-11-28', 1_000_000, 700_000, 0.8)],
       today: new Date(2026, 10, 28),
     });

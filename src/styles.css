@@ -431,6 +431,13 @@ select {
   text-align: center;
 }
 
+.summary .kv strong small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
 /* ---------- 下のタブ ---------- */
 .with-tabs {
   padding-bottom: calc(72px + env(safe-area-inset-bottom));

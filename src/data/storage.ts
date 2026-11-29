@@ -1,17 +1,60 @@
 // 端末内(localStorage)への保存と読み込み。氏名・口座番号などは保存しない。
 
-import type { CheckinRecord, ReviewRecord, SwapUse, YearMonth } from '../domain';
-import { BIZ_DAYS_PER_MONTH } from '../domain';
+import type { CheckinRecord, Frequency, ReviewRecord, SwapUse } from '../domain';
 import { CURRENT_EDITION } from './assumptions';
 
 export interface Settings {
-  start: YearMonth;
-  /** らくつむの1営業日あたりの積立額(円) */
-  daily: number;
+  /** 始めた日(YYYY-MM-DD) */
+  startDate: string;
+  /** らくつむの積立の頻度 */
+  frequency: Frequency;
+  /** 1回の積立額(円) */
+  amount: number;
   swapUse: SwapUse;
   taxPct: number;
   /** 「急落」とみなす前回比の下落率(%) */
   dropThresholdPct: number;
+}
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isIsoDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** 始めた日を Date にする */
+export function startOf(s: Settings): Date {
+  const [y, m, d] = s.startDate.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/**
+ * 保存されていた設定や控えのファイルの設定を確かめて、今の形にそろえる。
+ * 古い形({start:{year,month}, daily})は「その月の1日に始めた・毎営業日」として引き継ぐ。
+ */
+export function normalizeSettings(v: unknown): Settings | null {
+  if (!v || typeof v !== 'object') return null;
+  const s = v as Record<string, unknown>;
+  let startDate: string | null = null;
+  let frequency: Frequency | null = null;
+  let amount: number | null = null;
+
+  if (isIsoDate(s.startDate)) {
+    startDate = s.startDate;
+    frequency = s.frequency === 'daily' || s.frequency === 'weekly' || s.frequency === 'monthly' ? s.frequency : null;
+    amount = isNum(s.amount) ? s.amount : null;
+  } else if (s.start && typeof s.start === 'object') {
+    const st = s.start as Record<string, unknown>;
+    if (isNum(st.year) && isNum(st.month) && st.month >= 1 && st.month <= 12) {
+      startDate = `${st.year}-${String(st.month).padStart(2, '0')}-01`;
+      frequency = 'daily';
+      amount = isNum(s.daily) ? s.daily : null;
+    }
+  }
+  if (!startDate || !frequency || amount == null || amount <= 0) return null;
+  const year = Number(startDate.slice(0, 4));
+  if (year < 2000 || year > 2100) return null;
+  if (s.swapUse !== 'KEEP' && s.swapUse !== 'FUND') return null;
+  if (!isNum(s.taxPct) || s.taxPct < 0 || s.taxPct >= 100) return null;
+  const drop = isNum(s.dropThresholdPct) && s.dropThresholdPct > 0 ? s.dropThresholdPct : 10;
+  return { startDate, frequency, amount, swapUse: s.swapUse, taxPct: s.taxPct, dropThresholdPct: drop };
 }
 
 export interface StoredRecord extends CheckinRecord {
@@ -54,9 +97,11 @@ export interface AppData {
 const KEY = 'lira-machine:v1';
 
 export function defaultSettings(today = new Date()): Settings {
+  const p = (n: number) => String(n).padStart(2, '0');
   return {
-    start: { year: today.getFullYear(), month: today.getMonth() + 1 },
-    daily: Math.round(10000 / BIZ_DAYS_PER_MONTH), // 月約1万円 → 460円
+    startDate: `${today.getFullYear()}-${p(today.getMonth() + 1)}-${p(today.getDate())}`,
+    frequency: 'monthly',
+    amount: 10000,
     swapUse: 'KEEP',
     taxPct: CURRENT_EDITION.taxRatePct,
     dropThresholdPct: 10,
@@ -73,7 +118,7 @@ export function loadData(): AppData {
     if (!raw) return emptyData();
     const d = JSON.parse(raw) as AppData;
     if (d?.version !== 1) return emptyData();
-    return { ...emptyData(), ...d };
+    return { ...emptyData(), ...d, settings: d.settings ? normalizeSettings(d.settings) : null };
   } catch {
     return emptyData();
   }

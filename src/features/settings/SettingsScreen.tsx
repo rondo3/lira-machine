@@ -4,9 +4,11 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Settings } from '../../data/storage';
+import { startOf } from '../../data/storage';
 import { DISCLAIMER } from '../../data/disclaimer';
 import { CURRENT_EDITION } from '../../data/assumptions';
-import { monthlyFromDaily } from '../../domain';
+import type { Frequency } from '../../domain';
+import { dayNumber, monthlyAmount } from '../../domain';
 import { num } from '../../format';
 
 interface Props {
@@ -18,12 +20,19 @@ interface Props {
   backup?: ReactNode;
 }
 
+const FREQS: { v: Frequency; label: string; unit: string }[] = [
+  { v: 'monthly', label: '毎月', unit: '1回(1ヶ月)の積立額' },
+  { v: 'weekly', label: '毎週', unit: '1回(1週間)の積立額' },
+  { v: 'daily', label: '毎日(営業日)', unit: '1回(1日)の積立額' },
+];
+
 export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: Props) {
   const [s, setS] = useState<Settings>(initial);
   const [agreed, setAgreed] = useState(!firstRun);
-  const thisYear = new Date().getFullYear();
-  const years = Array.from({ length: 12 }, (_, i) => thisYear - 10 + i);
-  const dailyOk = Number.isFinite(s.daily) && s.daily > 0;
+  const amountOk = Number.isFinite(s.amount) && s.amount > 0;
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(s.startDate) && Number(s.startDate.slice(0, 4)) >= 2000;
+  const freq = FREQS.find((f) => f.v === s.frequency) ?? FREQS[0];
+  const days = dateOk ? dayNumber(startOf(s), new Date()) : 0;
 
   return (
     <div className="screen">
@@ -47,44 +56,50 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
       <section className="card">
         <h2>あなたのルール</h2>
         <label className="field">
-          <span>はじめた月</span>
-          <div className="row">
-            <select
-              value={s.start.year}
-              onChange={(e) => setS({ ...s, start: { ...s.start, year: Number(e.target.value) } })}
-            >
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  {y}年
-                </option>
-              ))}
-            </select>
-            <select
-              value={s.start.month}
-              onChange={(e) => setS({ ...s, start: { ...s.start, month: Number(e.target.value) } })}
-            >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
-                  {m}月
-                </option>
-              ))}
-            </select>
-          </div>
+          <span>始めた日</span>
+          <input type="date" value={s.startDate} max="2100-12-31" onChange={(e) => setS({ ...s, startDate: e.target.value })} />
+          <small>
+            {!dateOk ? '日付を入れてください' : days > 0 ? `今日で ${num(days)}日目です` : 'これから始める日です'}
+          </small>
         </label>
 
+        <fieldset className="field">
+          <span>らくつむの積立の頻度</span>
+          <div className="segmented" role="radiogroup">
+            {FREQS.map((f) => (
+              <button
+                key={f.v}
+                type="button"
+                role="radio"
+                aria-checked={s.frequency === f.v}
+                className={s.frequency === f.v ? 'on' : ''}
+                onClick={() => setS({ ...s, frequency: f.v })}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <label className="field">
-          <span>らくつむの1日の積立額(毎営業日)</span>
+          <span>{freq.unit}</span>
           <div className="row">
             <input
               type="number"
               inputMode="numeric"
               min={1}
-              value={Number.isFinite(s.daily) ? s.daily : ''}
-              onChange={(e) => setS({ ...s, daily: Number(e.target.value) })}
+              value={Number.isFinite(s.amount) ? s.amount : ''}
+              onChange={(e) => setS({ ...s, amount: Number(e.target.value) })}
             />
             <span className="unit">円</span>
           </div>
-          <small>{dailyOk ? `1ヶ月あたり 約${num(monthlyFromDaily(s.daily))}円` : '1円以上を入れてください'}</small>
+          <small>
+            {!amountOk
+              ? '1円以上を入れてください'
+              : s.frequency === 'monthly'
+                ? `1ヶ月 ${num(s.amount)}円・10年で ${num(s.amount * 120)}円`
+                : `1ヶ月あたり 約${num(monthlyAmount(s.frequency, s.amount))}円`}
+          </small>
         </label>
 
         <fieldset className="field">
@@ -95,7 +110,7 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
           </label>
           <label className="radio">
             <input type="radio" checked={s.swapUse === 'FUND'} onChange={() => setS({ ...s, swapUse: 'FUND' })} />
-            積立の代金に回す(自分で入れるお金が少しずつ減る)
+            現金にして積立の代金に回す(自分で入れるお金が少しずつ減る)
           </label>
         </fieldset>
 
@@ -104,12 +119,7 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
             <label className="field">
               <span>税率</span>
               <div className="row">
-                <input
-                  type="number"
-                  step="0.001"
-                  value={s.taxPct}
-                  onChange={(e) => setS({ ...s, taxPct: Number(e.target.value) })}
-                />
+                <input type="number" step="0.001" value={s.taxPct} onChange={(e) => setS({ ...s, taxPct: Number(e.target.value) })} />
                 <span className="unit">%</span>
               </div>
             </label>
@@ -145,7 +155,7 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
         )}
       </section>
 
-      <button className="primary" disabled={!agreed || !dailyOk} onClick={() => onSave(s)}>
+      <button className="primary" disabled={!agreed || !amountOk || !dateOk} onClick={() => onSave(s)}>
         {firstRun ? '木を植える' : '保存する'}
       </button>
 

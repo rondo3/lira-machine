@@ -18,6 +18,13 @@ import {
   yearNumber,
   countWeekdays,
   estimateDeposit,
+  dayNumber,
+  addMonths,
+  planEndDate,
+  countPurchases,
+  monthlyAmount,
+  frequencyLabel,
+  myNumbersText,
   treeStage,
   nextStage,
   earnedBadges,
@@ -180,8 +187,13 @@ describe('6.7 完成後の減り方', () => {
   });
 });
 
-describe('期間・入金の見積もり', () => {
-  const start = { year: 2026, month: 1 };
+describe('期間・入金の見積もり(始めた日付から数える)', () => {
+  const start = new Date(2026, 0, 1); // 2026年1月1日
+  it('何日目か', () => {
+    expect(dayNumber(start, new Date(2025, 11, 31))).toBe(0);
+    expect(dayNumber(start, new Date(2026, 0, 1))).toBe(1);
+    expect(dayNumber(start, new Date(2026, 10, 29, 21, 30))).toBe(333);
+  });
   it('何ヶ月目か', () => {
     expect(monthNumber(start, new Date(2025, 11, 31))).toBe(0);
     expect(monthNumber(start, new Date(2026, 0, 15))).toBe(1);
@@ -189,11 +201,28 @@ describe('期間・入金の見積もり', () => {
     expect(monthNumber(start, new Date(2035, 11, 31))).toBe(120);
     expect(monthNumber(start, new Date(2040, 0, 1))).toBe(120);
   });
+  it('月の途中に始めたときは、同じ日付で次の月になる', () => {
+    const mid = new Date(2026, 0, 15);
+    expect(monthNumber(mid, new Date(2026, 1, 14))).toBe(1);
+    expect(monthNumber(mid, new Date(2026, 1, 15))).toBe(2);
+    // 1/31 に始めたら、2月は月末(2/28)で2ヶ月目
+    expect(monthNumber(new Date(2026, 0, 31), new Date(2026, 1, 28))).toBe(2);
+    expect(addMonths(new Date(2026, 0, 31), 1)).toEqual(new Date(2026, 1, 28));
+  });
   it('完成したか・残り月数', () => {
+    expect(planEndDate(start)).toEqual(new Date(2035, 11, 31));
     expect(isCompleted(start, new Date(2035, 11, 31))).toBe(false);
     expect(isCompleted(start, new Date(2036, 0, 1))).toBe(true);
     expect(monthsRemaining(start, new Date(2026, 10, 28))).toBe(110);
     expect(monthsRemaining(start, new Date(2025, 5, 1))).toBe(120);
+    expect(monthsRemaining(start, new Date(2036, 5, 1))).toBe(0);
+  });
+  it('積立の回数', () => {
+    const today = new Date(2026, 10, 29);
+    expect(countPurchases(start, today, 'monthly')).toBe(11);
+    expect(countPurchases(start, new Date(2026, 0, 14), 'weekly')).toBe(2);
+    expect(countPurchases(start, today, 'daily')).toBe(countWeekdays(start, today));
+    expect(countPurchases(start, new Date(2025, 0, 1), 'monthly')).toBe(0);
   });
   it('はじめて何年目か', () => {
     expect(yearNumber(1)).toBe(1);
@@ -207,12 +236,21 @@ describe('期間・入金の見積もり', () => {
     // 2026年は平日261日
     expect(countWeekdays(new Date(2026, 0, 1), new Date(2026, 11, 31))).toBe(261);
   });
-  it('らくつむの入金見積もり(平日数 × 1日の額)', () => {
-    expect(estimateDeposit(start, new Date(2026, 11, 31), 460)).toBe(261 * 460);
-    // 完成後は最終月の末日で止まる
-    expect(estimateDeposit(start, new Date(2040, 0, 1), 460)).toBe(
+  it('入金の見積もり(積立の回数 × 1回の額)', () => {
+    expect(estimateDeposit(start, new Date(2026, 10, 29), 'monthly', 10000)).toBe(110000);
+    expect(estimateDeposit(start, new Date(2026, 11, 31), 'daily', 460)).toBe(261 * 460);
+    // 完成後は最終日で止まる
+    expect(estimateDeposit(start, new Date(2040, 0, 1), 'monthly', 10000)).toBe(1_200_000);
+    expect(estimateDeposit(start, new Date(2040, 0, 1), 'daily', 460)).toBe(
       countWeekdays(new Date(2026, 0, 1), new Date(2035, 11, 31)) * 460,
     );
+  });
+  it('1ヶ月あたりの額と説明', () => {
+    expect(monthlyAmount('monthly', 10000)).toBe(10000);
+    expect(monthlyAmount('daily', 300)).toBeCloseTo(6525);
+    expect(monthlyAmount('weekly', 1200)).toBeCloseTo(5200);
+    expect(frequencyLabel('monthly', 10000)).toBe('毎月 10,000円');
+    expect(frequencyLabel('daily', 460)).toBe('毎営業日 460円');
   });
 });
 
@@ -232,7 +270,6 @@ describe('育成(経過月数だけで育つ)', () => {
 });
 
 describe('バッジ(続けたこと・点検したことにだけ与える)', () => {
-  const start = { year: 2026, month: 1 };
   const records = [
     { date: '2026-09-30', units: 100000, swapTotal: 30000, price: 3.3 },
     { date: '2026-10-31', units: 103000, swapTotal: 37000, price: 2.9 }, // −12.1%
@@ -243,12 +280,12 @@ describe('バッジ(続けたこと・点検したことにだけ与える)', ()
     expect(findSteadyThroughDrop(records, 0.15)).toHaveLength(0);
   });
   it('付与されるバッジ', () => {
-    const ids = earnedBadges({ start, monthNo: 13, completed: false, records, reviews: [{ year: 2027, decision: 'continue' }] })
+    const ids = earnedBadges({ monthNo: 13, completed: false, records, reviews: [{ year: 2027, decision: 'continue' }] })
       .map((b) => b.id);
     expect(ids).toEqual(['first-record', 'year-1', 'review', 'steady-through-drop']);
   });
   it('記録がなくても月数のバッジはもらえる', () => {
-    const ids = earnedBadges({ start, monthNo: 120, completed: true, records: [], reviews: [] }).map((b) => b.id);
+    const ids = earnedBadges({ monthNo: 120, completed: true, records: [], reviews: [] }).map((b) => b.id);
     expect(ids).toEqual(['year-1', 'year-3', 'year-5', 'complete']);
   });
 });
@@ -273,12 +310,44 @@ describe('9章 年1回の点検', () => {
     ].join('');
     expect(all).not.toMatch(/買い時|買うべき|売るべき|今が/);
   });
-  it('AIに送る文章の末尾に4つの数字を付ける', () => {
-    const t = buildAiPrompt({ yearNo: 2, buyRule: '毎営業日460円(月約1万円)', units: 106000, swapTotal: 44000 });
-    expect(t).toContain('あなたは「トルコリラマシーン」の年1回の点検係です。');
-    expect(t).toContain('・はじめて何年目か:2年目');
-    expect(t).toContain('・持っている量:106,000通貨');
-    expect(t).toContain('44,000円');
+  const numbers = {
+    startDate: '2026年1月1日',
+    dayNo: 333,
+    yearNo: 1,
+    buyRule: '毎月 10,000円',
+    monthly: 10000,
+    deposit: 110000,
+    units: 32000,
+    swapTotal: 13000,
+    swapUse: '受け取って貯める',
+    price: 3.15,
+    recordedOn: '11月28日',
+  };
+  const assumptions = { label: '2026年度版', dep1Pct: 18, dep1Years: 2, dep2Pct: 12, swapNowPct: 28, swapEndPct: 12, minYieldPct: 15 };
+
+  it('自分の数字', () => {
+    expect(myNumbersText(numbers).split('\n')).toEqual([
+      '・始めた日:2026年1月1日(今日で333日目・1年目)',
+      '・1回の積立額:毎月 10,000円(1ヶ月あたり約10,000円)',
+      '・入金の合計(見積もり):約110,000円',
+      '・持っている量:32,000通貨(リラ)',
+      '・スワップの合計(受け取り済み分も含む):13,000円',
+      '・スワップの使い方:受け取って貯める',
+      '・記録したレート:3.15円(11月28日時点)',
+    ]);
+  });
+
+  it('AIに送る文章は、資料の趣旨+点検のお願い+自分の数字(資料の添付なしで使える)', () => {
+    const t = buildAiPrompt(numbers, assumptions);
+    expect(t.indexOf('【トルコリラマシーンのしくみとルール')).toBe(0);
+    expect(t).toContain('レバレッジ1倍');
+    expect(t).toContain('最大120万円');
+    expect(t).toContain('最初の2年が年18%、その後は年12%');
+    expect(t).toContain('今の約28%から12%へ');
+    expect(t).toContain('あなたは「トルコリラマシーン」の年1回の点検係です。上の【しくみとルール】に従って');
+    expect(t).not.toContain('添付スライド');
+    expect(t.trimEnd().endsWith('・記録したレート:3.15円(11月28日時点)')).toBe(true);
+    expect(t).not.toMatch(/買い時|買うべき|売るべき/);
   });
 });
 

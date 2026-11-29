@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AppData, Settings, StoredRecord } from './data/storage';
-import { defaultSettings, latestRecord, loadData, saveData, upsertRecord, upsertReview } from './data/storage';
+import { defaultSettings, latestRecord, loadData, saveData, startOf, upsertRecord, upsertReview } from './data/storage';
 import type { TreeMood } from './components/Tree';
 import { HomeScreen, stageMessage } from './features/home/HomeScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
@@ -81,7 +81,7 @@ export function App() {
   }
 
   const settings: Settings = data.settings;
-  const monthNo = monthNumber(settings.start, today);
+  const monthNo = monthNumber(startOf(settings), today);
   const calmMood: TreeMood = monthNo === 0 ? 'sleep' : 'calm';
 
   return (

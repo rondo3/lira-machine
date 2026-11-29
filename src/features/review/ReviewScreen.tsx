@@ -3,11 +3,22 @@
 
 import { useState } from 'react';
 import type { AppData, PolicyView, Settings, StoredReview } from '../../data/storage';
-import { latestRecord } from '../../data/storage';
+import { latestRecord, startOf } from '../../data/storage';
 import { CURRENT_EDITION } from '../../data/assumptions';
-import type { ReviewRecord } from '../../domain';
-import { buildAiPrompt, checkReview, monthNumber, monthlyFromDaily, yearNumber } from '../../domain';
-import { isoDate, num, pct, shortDate } from '../../format';
+import type { MachineAssumptions, MyNumbers, ReviewRecord } from '../../domain';
+import {
+  buildAiPrompt,
+  checkReview,
+  dayNumber,
+  estimateDeposit,
+  frequencyLabel,
+  monthNumber,
+  monthlyAmount,
+  myNumbersText,
+  swapYield,
+  yearNumber,
+} from '../../domain';
+import { isoDate, longDate, num, pct, shortDate } from '../../format';
 
 interface Props {
   data: AppData;
@@ -54,15 +65,6 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function myNumbersText(n: { yearNo: number; buyRule: string; units: number; swapTotal: number }): string {
-  return [
-    `はじめて何年目か:${n.yearNo}年目`,
-    `1回の積立額:${n.buyRule}`,
-    `持っている量:${num(n.units)}通貨`,
-    `スワップの合計(受け取り済み分も含む):${num(n.swapTotal)}円`,
-  ].join('\n');
-}
-
 export function ReviewScreen({ data, settings, today, onSave }: Props) {
   const last = latestRecord(data.records);
   const year = today.getFullYear();
@@ -81,13 +83,32 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
   const inputsOk = p > 0 && Number.isFinite(s);
   const check = inputsOk ? checkReview({ price: p, sw10k: s, minYield: CURRENT_EDITION.review.minYieldPct / 100 }) : null;
 
-  const monthNo = monthNumber(settings.start, today);
-  const numbers = {
+  const start = startOf(settings);
+  const monthNo = monthNumber(start, today);
+  const numbers: MyNumbers = {
+    startDate: longDate(settings.startDate),
+    dayNo: dayNumber(start, today),
     yearNo: Math.max(1, yearNumber(monthNo)),
-    buyRule: `毎営業日${num(settings.daily)}円(月約${num(monthlyFromDaily(settings.daily))}円)`,
+    buyRule: frequencyLabel(settings.frequency, settings.amount),
+    monthly: monthlyAmount(settings.frequency, settings.amount),
+    deposit: estimateDeposit(start, today, settings.frequency, settings.amount),
     units: last?.units ?? 0,
     swapTotal: last?.swapTotal ?? 0,
+    swapUse: settings.swapUse === 'FUND' ? '現金にして積立の代金に回す' : '受け取って貯める',
+    price: last?.price ?? null,
+    recordedOn: last ? shortDate(last.date) : null,
   };
+  const ed = CURRENT_EDITION;
+  const assumptions: MachineAssumptions = {
+    label: ed.label,
+    dep1Pct: ed.ai.dep1Pct,
+    dep1Years: ed.ai.dep1Years,
+    dep2Pct: ed.ai.dep2Pct,
+    swapNowPct: Math.round(swapYield(ed.sw10k, ed.price) * 100),
+    swapEndPct: ed.ai.swapEndPct,
+    minYieldPct: ed.review.minYieldPct,
+  };
+  const prompt = buildAiPrompt(numbers, assumptions);
 
   const copy = async (key: string, text: string) => {
     const ok = await copyText(text);
@@ -187,12 +208,12 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
       <section className="card">
         <h2>3. AIと一緒に確かめる</h2>
         <p className="note">
-          文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。最新の情報を調べて、点検を手伝ってくれます。最後に決めるのは、あなたです。
+          文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。資料「トルコリラマシーン入門」の要点(しくみ・ルール・リスク・AIの見立て)と、あなたの数字が入っているので、資料を添付しなくても点検を頼めます。最後に決めるのは、あなたです。
         </p>
         <pre className="numbers">{myNumbersText(numbers)}</pre>
         {!last && <p className="warn-text">まだ記録がないため、持っている量とスワップの合計は0になっています。</p>}
         <div className="copy-row">
-          <button className="secondary" onClick={() => copy('prompt', buildAiPrompt(numbers))}>
+          <button className="secondary" onClick={() => copy('prompt', prompt)}>
             {copied === 'prompt' ? 'コピーしました' : 'AIに送る文章をコピー'}
           </button>
           <button className="secondary" onClick={() => copy('numbers', myNumbersText(numbers))}>
@@ -202,7 +223,7 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
         {copied === 'error' && <p className="warn-text">コピーできませんでした。上の文字を長押しして選んでください。</p>}
         <details className="prompt-preview">
           <summary>AIに送る文章を見る</summary>
-          <pre>{buildAiPrompt(numbers)}</pre>
+          <pre>{prompt}</pre>
         </details>
       </section>
 

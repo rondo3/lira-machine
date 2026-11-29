@@ -5,3 +5,5 @@ dist
 *.tsbuildinfo
 # 公開しない参考ファイル
 *.mq5
+*.pdf
+*.pptx

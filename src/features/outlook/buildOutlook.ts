@@ -2,11 +2,13 @@
 // 表示するのは予想と比較の結果だけ。行動はすすめない。
 
 import type { Settings, StoredRecord } from '../../data/storage';
-import { latestRecord, sortedRecords } from '../../data/storage';
+import { latestRecord, sortedRecords, startOf } from '../../data/storage';
 import type { Edition } from '../../data/assumptions';
 import type { ForecastResult, Scenario, YearMonth } from '../../domain';
 import {
   PLAN_MONTHS,
+  addDays,
+  addMonths,
   compareYieldAndDecline,
   estimateDeposit,
   estimateFund,
@@ -16,8 +18,9 @@ import {
   isCompleted,
   monthNumber,
   monthSwapAfter,
-  monthlyFromDaily,
+  monthlyAmount,
   monthsRemaining,
+  planEndDate,
   swapIncome,
   swapYield,
 } from '../../domain';
@@ -61,6 +64,7 @@ export interface OutlookResult {
   historyAnnual: number | null;
   /** 選んだ前提が使えず、AIの見立てに切り替えた */
   fellBack: boolean;
+  /** 積立の最後の月 */
   end: YearMonth;
   /** 予想の0ヶ月目が、はじめてから何ヶ月目か */
   firstMonthNo: number;
@@ -68,10 +72,11 @@ export interface OutlookResult {
   after: AfterCompletion;
 }
 
-const addMonths = (ym: YearMonth, n: number): YearMonth => {
-  const i = ym.year * 12 + ym.month - 1 + n;
-  return { year: Math.floor(i / 12), month: (i % 12) + 1 };
-};
+/** はじめてから monthNo ヶ月目が始まる年月(グラフの見出し用) */
+export function monthLabelYM(start: Date, monthNo: number): YearMonth {
+  const d = addMonths(start, monthNo - 1);
+  return { year: d.getFullYear(), month: d.getMonth() + 1 };
+}
 
 /** いちばん新しい記録と、その約1年前(300〜430日前)の記録から、年間変化率を出す */
 export function historyAnnualChange(records: StoredRecord[]): number | null {
@@ -117,9 +122,12 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
     else fellBack = true;
   }
   const declineAfter = scenario.kind === 'ai' ? scenario.dep2 : -scenario.annual;
-  const end = addMonths(st.start, PLAN_MONTHS - 1);
-  const monthly = monthlyFromDaily(st.daily);
-  const completed = isCompleted(st.start, o.today);
+  const start = startOf(st);
+  const endDate = planEndDate(start);
+  const end: YearMonth = { year: endDate.getFullYear(), month: endDate.getMonth() + 1 };
+  const monthly = monthlyAmount(st.frequency, st.amount);
+  const completed = isCompleted(start, o.today);
+  const deposit = (d: Date) => estimateDeposit(start, d, st.frequency, st.amount);
 
   const afterFrom = (units: number, p: number, swap: number, own: number, y: number, monthSwap0: number): AfterCompletion => {
     const sell = holdThenSell({ units, price: p, swap, own, years: 10, d: declineAfter, y, tax });
@@ -137,7 +145,7 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
 
   // 完成後:予想はせず、記録から「これから」の減り方だけを出す
   if (completed && last) {
-    const cost = last.cost ?? estimateDeposit(st.start, parseIsoDate(last.date), st.daily);
+    const cost = last.cost ?? deposit(parseIsoDate(last.date));
     const own = st.swapUse === 'FUND' ? (last.own ?? estimateFund(cost, last.swapTotal, tax).own) : cost;
     return {
       completed,
@@ -154,14 +162,15 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
     };
   }
 
-  const started = monthNumber(st.start, o.today) > 0;
+  const started = monthNumber(start, o.today) > 0;
   let fc: ForecastResult;
   let basis: 'record' | 'plan';
   let firstMonthNo: number;
+  const lastAt = last ? parseIsoDate(last.date) : null;
 
-  if (started && last) {
-    const at = parseIsoDate(last.date);
-    const cost = last.cost ?? estimateDeposit(st.start, at, st.daily);
+  if (started && last && lastAt && monthNumber(start, lastAt) > 0) {
+    const at = lastAt;
+    const cost = last.cost ?? deposit(at);
     let own = cost;
     let pool = 0;
     if (st.swapUse === 'FUND') {
@@ -169,13 +178,15 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
       own = last.own ?? est.own;
       pool = last.own != null ? Math.max(0, last.swapTotal * (1 - tax) - (cost - last.own)) : est.pool;
     }
-    const monthEnd = new Date(at.getFullYear(), at.getMonth() + 1, 0);
-    const restOfMonth = estimateDeposit(st.start, monthEnd, st.daily) - estimateDeposit(st.start, at, st.daily);
+    // 記録した日が入っている「◯ヶ月目」の、残りの日の積立分
+    const atMonthNo = monthNumber(start, at);
+    const periodEnd = addDays(addMonths(start, atMonthNo), -1);
+    const restOfMonth = deposit(periodEnd) - deposit(at);
     fc = forecast({
       start: { units: last.units, cost, swap: last.swapTotal, own, pool },
       price,
       sw10k,
-      months: Math.max(1, monthsRemaining(st.start, at)),
+      months: Math.max(1, monthsRemaining(start, at)),
       monthly,
       step: 0,
       firstBuyAmount: restOfMonth,
@@ -184,7 +195,7 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
       scenario,
     });
     basis = 'record';
-    firstMonthNo = monthNumber(st.start, at);
+    firstMonthNo = atMonthNo;
   } else {
     fc = forecast({
       start: { units: 0, cost: 0, swap: 0, own: 0, pool: 0 },

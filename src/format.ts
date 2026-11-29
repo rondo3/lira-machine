@@ -15,6 +15,12 @@ export function parseIsoDate(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** 「2026年1月1日」 */
+export function longDate(s: string): string {
+  const d = parseIsoDate(s);
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
 /** 「11月28日」 */
 export function shortDate(s: string): string {
   const d = parseIsoDate(s);

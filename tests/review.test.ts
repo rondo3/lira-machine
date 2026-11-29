@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppData, StoredReview } from '../src/data/storage';
 import { emptyData, upsertReview } from '../src/data/storage';
-import { myNumbersText } from '../src/features/review/ReviewScreen';
 import { isReviewSeason } from '../src/features/home/HomeScreen';
 
 const review = (year: number, decision: StoredReview['decision'] = 'continue'): StoredReview => ({
@@ -16,16 +15,6 @@ describe('点検の記録', () => {
     expect(r.map((x) => [x.year, x.decision])).toEqual([
       [2028, 'continue'],
       [2027, 'pause'],
-    ]);
-  });
-
-  it('自分の4つの数字', () => {
-    const t = myNumbersText({ yearNo: 2, buyRule: '毎営業日460円(月約10,005円)', units: 106000, swapTotal: 44000 });
-    expect(t.split('\n')).toEqual([
-      'はじめて何年目か:2年目',
-      '1回の積立額:毎営業日460円(月約10,005円)',
-      '持っている量:106,000通貨',
-      'スワップの合計(受け取り済み分も含む):44,000円',
     ]);
   });
 });

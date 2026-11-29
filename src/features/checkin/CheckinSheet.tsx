@@ -3,7 +3,8 @@
 
 import { useState } from 'react';
 import type { Settings, StoredRecord } from '../../data/storage';
-import { estimateDeposit } from '../../domain';
+import { startOf } from '../../data/storage';
+import { estimateDeposit, frequencyLabel } from '../../domain';
 import { isoDate, num, parseIsoDate } from '../../format';
 import { CURRENT_EDITION } from '../../data/assumptions';
 
@@ -26,7 +27,9 @@ export function CheckinSheet({ settings, previous, onSave, onClose }: Props) {
   const [own, setOwn] = useState('');
   const [more, setMore] = useState(false);
 
-  const estimate = estimateDeposit(settings.start, parseIsoDate(date), settings.daily);
+  const estimate = /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? estimateDeposit(startOf(settings), parseIsoDate(date), settings.frequency, settings.amount)
+    : 0;
   const u = toNum(units);
   const sw = toNum(swap);
   const p = toNum(price);
@@ -104,7 +107,7 @@ export function CheckinSheet({ settings, previous, onSave, onClose }: Props) {
                 <input inputMode="numeric" placeholder={`自動の見積もり:${num(estimate)}`} value={cost} onChange={(e) => setCost(e.target.value)} />
                 <span className="unit">円</span>
               </div>
-              <small>空のままなら、ルール(毎営業日{num(settings.daily)}円)から見積もります。</small>
+              <small>空のままなら、ルール({frequencyLabel(settings.frequency, settings.amount)})から見積もります。</small>
             </label>
             {settings.swapUse === 'FUND' && (
               <label className="field">

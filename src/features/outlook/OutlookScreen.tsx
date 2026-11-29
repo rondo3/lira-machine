@@ -7,10 +7,10 @@ import type { AppData, Settings } from '../../data/storage';
 import { CURRENT_EDITION } from '../../data/assumptions';
 import { LineChart } from '../../components/LineChart';
 import { num, pct, shortDate, signedYen, yen } from '../../format';
-import { latestRecord } from '../../data/storage';
-import { TONTON_BAND, swapYield } from '../../domain';
+import { latestRecord, startOf } from '../../data/storage';
+import { TONTON_BAND, frequencyLabel, swapYield } from '../../domain';
 import type { ScenarioChoice } from './buildOutlook';
-import { buildOutlook } from './buildOutlook';
+import { buildOutlook, monthLabelYM } from './buildOutlook';
 
 interface Props {
   data: AppData;
@@ -50,9 +50,10 @@ export function OutlookScreen({ data, settings, today }: Props) {
 
   let chart = null;
   if (fc) {
+    const start = startOf(settings);
     const labels = fc.timeline.map((m) => {
-      const i = settings.start.year * 12 + settings.start.month - 1 + o.firstMonthNo - 1 + m.k;
-      return `${Math.floor(i / 12)}年${(i % 12) + 1}月`;
+      const ym = monthLabelYM(start, o.firstMonthNo + m.k);
+      return `${ym.year}年${ym.month}月`;
     });
     const ticks = fc.timeline
       .map((m, idx) => ({ idx, label: labels[m.k] }))
@@ -134,7 +135,7 @@ export function OutlookScreen({ data, settings, today }: Props) {
         <>
           <p className="note center">
             {o.basis === 'record' && last
-              ? `${shortDate(last.date)}の記録から、${endLabel}まで毎営業日${num(settings.daily)}円をつづけた場合`
+              ? `${shortDate(last.date)}の記録から、${endLabel}まで${frequencyLabel(settings.frequency, settings.amount)}をつづけた場合`
               : '記録がまだないので、はじめから10年つづけた場合の目安です'}
           </p>
 

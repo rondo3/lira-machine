@@ -1,7 +1,8 @@
 // データの書き出し(控えのファイル)と読み込み。
 // 読み込むファイルは信用せず、知っている項目だけを取り出して確かめる。
 
-import type { AppData, PolicyView, Settings, StoredRecord, StoredReview } from './storage';
+import type { AppData, PolicyView, StoredRecord, StoredReview } from './storage';
+import { normalizeSettings } from './storage';
 
 export const BACKUP_APP = 'lira-machine';
 
@@ -26,19 +27,6 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const obj = (v: unknown): Record<string, unknown> | null =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-
-function parseSettings(v: unknown): Settings | null {
-  const s = obj(v);
-  const start = obj(s?.start);
-  if (!s || !start) return null;
-  const { year, month } = start;
-  if (!isNum(year) || !isNum(month) || month < 1 || month > 12 || year < 2000 || year > 2100) return null;
-  if (!isNum(s.daily) || s.daily <= 0) return null;
-  if (s.swapUse !== 'KEEP' && s.swapUse !== 'FUND') return null;
-  if (!isNum(s.taxPct) || s.taxPct < 0 || s.taxPct >= 100) return null;
-  const drop = isNum(s.dropThresholdPct) && s.dropThresholdPct > 0 ? s.dropThresholdPct : 10;
-  return { start: { year, month }, daily: s.daily, swapUse: s.swapUse, taxPct: s.taxPct, dropThresholdPct: drop };
-}
 
 function parseRecord(v: unknown): StoredRecord | null {
   const r = obj(v);
@@ -90,7 +78,7 @@ export function parseBackup(text: string): ParseResult {
   }
   const d = obj(top.data);
   if (!d || d.version !== 1) return { ok: false, error: 'このファイルの版には対応していません。' };
-  const settings = parseSettings(d.settings);
+  const settings = normalizeSettings(d.settings);
   if (!settings) return { ok: false, error: '設定の内容が読み取れませんでした。' };
   if (!Array.isArray(d.records) || !Array.isArray(d.reviews)) {
     return { ok: false, error: '記録の内容が読み取れませんでした。' };
