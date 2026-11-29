@@ -138,7 +138,7 @@ export function App() {
           [
             ['home', '🌱', 'ホーム'],
             ['outlook', '🔭', '見通し'],
-            ['review', '📋', '点検'],
+            ['review', '📋', 'AI点検'],
             ['settings', '⚙', '設定'],
           ] as const
         ).map(([v, icon, label]) => (

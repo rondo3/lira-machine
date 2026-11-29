@@ -102,42 +102,7 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
           </small>
         </label>
 
-        <fieldset className="field">
-          <span>スワップの使い方</span>
-          <label className="radio">
-            <input type="radio" checked={s.swapUse === 'KEEP'} onChange={() => setS({ ...s, swapUse: 'KEEP' })} />
-            受け取って貯める
-          </label>
-          <label className="radio">
-            <input type="radio" checked={s.swapUse === 'FUND'} onChange={() => setS({ ...s, swapUse: 'FUND' })} />
-            現金にして積立の代金に回す(自分で入れるお金が少しずつ減る)
-          </label>
-        </fieldset>
-
-        {!firstRun && (
-          <>
-            <label className="field">
-              <span>税率</span>
-              <div className="row">
-                <input type="number" step="0.001" value={s.taxPct} onChange={(e) => setS({ ...s, taxPct: Number(e.target.value) })} />
-                <span className="unit">%</span>
-              </div>
-            </label>
-            <label className="field">
-              <span>「あらしの月」とみなす前回からの下落</span>
-              <div className="row">
-                <input
-                  type="number"
-                  min={1}
-                  value={s.dropThresholdPct}
-                  onChange={(e) => setS({ ...s, dropThresholdPct: Number(e.target.value) })}
-                />
-                <span className="unit">%以上</span>
-              </div>
-            </label>
-            <p className="note">前提の数値:{CURRENT_EDITION.label}</p>
-          </>
-        )}
+        {!firstRun && <p className="note">前提の数値:{CURRENT_EDITION.label}</p>}
       </section>
 
       <section className="card disclaimer">

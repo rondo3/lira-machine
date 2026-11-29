@@ -26,10 +26,9 @@ import {
   frequencyLabel,
   myNumbersText,
   sw10kFromDaily,
+  OUTLOOK_YEARS,
   treeStage,
   nextStage,
-  earnedBadges,
-  findSteadyThroughDrop,
   checkReview,
   buildAiPrompt,
 } from '../src/domain';
@@ -270,27 +269,6 @@ describe('育成(経過月数だけで育つ)', () => {
   });
 });
 
-describe('バッジ(続けたこと・点検したことにだけ与える)', () => {
-  const records = [
-    { date: '2026-09-30', units: 100000, swapTotal: 30000, price: 3.3 },
-    { date: '2026-10-31', units: 103000, swapTotal: 37000, price: 2.9 }, // −12.1%
-    { date: '2026-11-28', units: 106000, swapTotal: 44000, price: 2.85 },
-  ];
-  it('急落(前回比10%以上)の月も持っている量が増えていた', () => {
-    expect(findSteadyThroughDrop(records)).toHaveLength(1);
-    expect(findSteadyThroughDrop(records, 0.15)).toHaveLength(0);
-  });
-  it('付与されるバッジ', () => {
-    const ids = earnedBadges({ monthNo: 13, completed: false, records, reviews: [{ year: 2027, decision: 'continue' }] })
-      .map((b) => b.id);
-    expect(ids).toEqual(['first-record', 'year-1', 'review', 'steady-through-drop']);
-  });
-  it('記録がなくても月数のバッジはもらえる', () => {
-    const ids = earnedBadges({ monthNo: 120, completed: true, records: [], reviews: [] }).map((b) => b.id);
-    expect(ids).toEqual(['year-1', 'year-3', 'year-5', 'complete']);
-  });
-});
-
 describe('9章 年1回の点検', () => {
   it('年利15%以上なら目安の範囲内', () => {
     const r = checkReview({ price: 3.15, sw10k: 24 });
@@ -313,7 +291,9 @@ describe('9章 年1回の点検', () => {
   });
   const numbers = {
     startDate: '2026年1月1日',
-    endDate: '2035年12月31日',
+    years: 10,
+    targetDate: '2035年12月31日',
+    planEndDate: '2035年12月31日',
     dayNo: 333,
     buyRule: '毎月 10,000円',
     planTotal: 1_200_000,
@@ -351,6 +331,16 @@ describe('9章 年1回の点検', () => {
     expect(t.length).toBeLessThan(400);
     expect(t.trimEnd().endsWith('(11月29日時点)')).toBe(true);
     expect(t).not.toMatch(/買い時|買うべき|売るべき/);
+    expect(t).not.toContain('買い足さずに');
+  });
+
+  it('年数を選べる。10年より先は、積立が終わったあと持ち続ける前提を添える', () => {
+    expect(OUTLOOK_YEARS).toContain(10);
+    const t3 = buildAiPrompt({ ...numbers, years: 3, targetDate: '2028年12月31日' });
+    expect(t3).toContain('2028年12月31日(開始から3年後)');
+    const t20 = buildAiPrompt({ ...numbers, years: 20, targetDate: '2045年12月31日' });
+    expect(t20).toContain('2045年12月31日(開始から20年後)');
+    expect(t20).toContain('積立は2035年12月31日(10年)で終わり、その後は買い足さずに持ち続けます。');
   });
 });
 

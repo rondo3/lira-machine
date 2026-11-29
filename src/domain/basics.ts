@@ -8,6 +8,9 @@ export const TONTON_BAND = 0.05;
 
 export type SwapUse = 'KEEP' | 'FUND';
 
+/** 画面では税金を考えない(2026-11-29 決定)。計算関数は税率を受け取れるが、アプリからは常に0を渡す */
+export const NO_TAX = 0;
+
 /** 1日の積立額から、1ヶ月あたりの積立額を見積もる */
 export function monthlyFromDaily(daily: number): number {
   return daily * BIZ_DAYS_PER_MONTH;

@@ -1,7 +1,6 @@
 // 端末内(localStorage)への保存と読み込み。氏名・口座番号などは保存しない。
 
 import type { CheckinRecord, Frequency, ReviewRecord, SwapUse } from '../domain';
-import { CURRENT_EDITION } from './assumptions';
 
 export interface Settings {
   /** 始めた日(YYYY-MM-DD) */
@@ -10,10 +9,8 @@ export interface Settings {
   frequency: Frequency;
   /** 1回の積立額(円) */
   amount: number;
+  /** スワップの使い方(「受け取って貯める」だけ) */
   swapUse: SwapUse;
-  taxPct: number;
-  /** 「急落」とみなす前回比の下落率(%) */
-  dropThresholdPct: number;
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -51,10 +48,8 @@ export function normalizeSettings(v: unknown): Settings | null {
   if (!startDate || !frequency || amount == null || amount <= 0) return null;
   const year = Number(startDate.slice(0, 4));
   if (year < 2000 || year > 2100) return null;
-  if (s.swapUse !== 'KEEP' && s.swapUse !== 'FUND') return null;
-  if (!isNum(s.taxPct) || s.taxPct < 0 || s.taxPct >= 100) return null;
-  const drop = isNum(s.dropThresholdPct) && s.dropThresholdPct > 0 ? s.dropThresholdPct : 10;
-  return { startDate, frequency, amount, swapUse: s.swapUse, taxPct: s.taxPct, dropThresholdPct: drop };
+  // スワップの使い方は「受け取って貯める」だけ。税金は考えない(2026-11-29 決定)。古い項目(税率など)は読み捨てる
+  return { startDate, frequency, amount, swapUse: 'KEEP' };
 }
 
 export interface StoredRecord extends CheckinRecord {
@@ -106,8 +101,6 @@ export function defaultSettings(today = new Date()): Settings {
     frequency: 'monthly',
     amount: 10000,
     swapUse: 'KEEP',
-    taxPct: CURRENT_EDITION.taxRatePct,
-    dropThresholdPct: 10,
   };
 }
 
@@ -144,9 +137,9 @@ export function latestRecord(records: StoredRecord[]): StoredRecord | null {
   return s.length ? s[s.length - 1] : null;
 }
 
-/** 同じ年の点検は上書きする(新しい年が上) */
+/** 同じ日の点検は上書きする(新しい日が上)。点検は毎日でもよい */
 export function upsertReview(reviews: StoredReview[], r: StoredReview): StoredReview[] {
-  return [...reviews.filter((x) => x.year !== r.year), r].sort((a, b) => b.year - a.year);
+  return [...reviews.filter((x) => x.date !== r.date), r].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** 同じ日の記録は上書きする */

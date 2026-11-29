@@ -8,8 +8,6 @@ const settings: Settings = {
   frequency: 'daily',
   amount: 460,
   swapUse: 'KEEP',
-  taxPct: 20.315,
-  dropThresholdPct: 10,
 };
 
 const rec = (date: string, units: number, swapTotal: number, price: number): StoredRecord => ({
@@ -28,6 +26,8 @@ describe('見通し', () => {
     // 毎営業日460円 ≒ 月10,005円 × 120ヶ月
     expect(o.fc!.cost).toBeCloseTo(460 * 261 * 10, -1);
     expect(o.fc!.endPrice).toBeCloseTo(0.762, 2);
+    // 税金は考えない:全部売ると = 評価額 + スワップの合計
+    expect(o.fc!.hand).toBeCloseTo(o.fc!.value + o.fc!.swap);
   });
 
   it('記録があれば、その月から最終月まで', () => {

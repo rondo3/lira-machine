@@ -96,7 +96,7 @@ export function parseBackup(text: string): ParseResult {
       disclaimerAccepted: d.disclaimerAccepted === true,
       settings,
       records: (records as StoredRecord[]).sort((a, b) => a.date.localeCompare(b.date)),
-      reviews: (reviews as StoredReview[]).sort((a, b) => b.year - a.year),
+      reviews: (reviews as StoredReview[]).sort((a, b) => b.date.localeCompare(a.date)),
       lastVisit: typeof d.lastVisit === 'string' ? d.lastVisit : null,
       ...(typeof d.lastExport === 'string' ? { lastExport: d.lastExport } : {}),
     },

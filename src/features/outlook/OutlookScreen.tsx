@@ -68,8 +68,8 @@ export function OutlookScreen({ data, settings, today }: Props) {
         format={man}
         axisFormat={(v) => `${Math.round(v / 10000)}万`}
         series={[
-          { name: '全部売ると(税引後)', color: C_HAND, values: fc.timeline.map((m) => m.hand) },
-          { name: settings.swapUse === 'FUND' ? '自分で入れたお金' : '入れたお金', color: C_OWN, values: fc.timeline.map((m) => m.own), dashed: true },
+          { name: '全部売ると', color: C_HAND, values: fc.timeline.map((m) => m.hand) },
+          { name: '入れたお金', color: C_OWN, values: fc.timeline.map((m) => m.own), dashed: true },
         ]}
       />
     );
@@ -140,7 +140,7 @@ export function OutlookScreen({ data, settings, today }: Props) {
           </p>
 
           <section className="card fruit">
-            <div className="label">{endLabel}(完成)に全部売ると(税引後)</div>
+            <div className="label">{endLabel}(完成)に全部売ると</div>
             <div className="big">
               {man(fc.hand)}
             </div>
@@ -158,7 +158,7 @@ export function OutlookScreen({ data, settings, today }: Props) {
             <Kv k="レート" v={`${fc.endPrice.toFixed(2)}円`} />
             <Kv k="持っている量" v={`${num(fc.units)}通貨`} />
             <Kv k="評価額" v={yen(fc.value)} />
-            <Kv k="スワップの合計(税引前)" v={yen(fc.swap)} />
+            <Kv k="スワップの合計" v={yen(fc.swap)} />
             <Kv
               k="木の購入費用"
               v={fc.cost - fc.swap > 0 ? `残り ${yen(fc.cost - fc.swap)}` : `回収済み +${yen(fc.swap - fc.cost)}`}
@@ -181,7 +181,7 @@ export function OutlookScreen({ data, settings, today }: Props) {
           v={Number.isFinite(o.after.halfLife) ? `約${o.after.halfLife.toFixed(1)}年` : '半分にはならない前提'}
         />
         <div className="compare">
-          税引後のスワップ利回り <strong>{pct(o.after.y * (1 - settings.taxPct / 100))}</strong>
+          スワップの利回り <strong>{pct(o.after.y)}</strong>
           {o.after.compare === 'yield-higher' ? ' は、' : o.after.compare === 'even' ? ' と、' : ' は、'}
           1年の下落 <strong>{pct(o.after.d)}</strong>
           {o.after.compare === 'yield-higher' ? ' より大きい' : o.after.compare === 'even' ? ' が同じくらい' : ' より小さい'}
@@ -189,11 +189,13 @@ export function OutlookScreen({ data, settings, today }: Props) {
           <small>
             {o.after.compare === 'yield-higher'
               ? '持ち続けるほど手元が増えやすい前提です。'
-              : '持ち続けるほど手元が減りやすい前提です。'}
-            どうするかは、年1回の点検でご自身で決めてください。
+              : o.after.compare === 'even'
+                ? '持ち続けても、手元は増えも減りもしにくい前提です。'
+                : '持ち続けるほど手元が減りやすい前提です。'}
+            どうするかは、ご自身で決めてください。
           </small>
         </div>
-        <Kv k="さらに10年持って売ると(税引後)" v={yen(o.after.sell10.hand)} />
+        <Kv k="さらに10年持って売ると" v={yen(o.after.sell10.hand)} />
         <Kv
           k="入れたお金との差"
           v={signedYen(o.after.sell10.diff)}

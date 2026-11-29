@@ -7,6 +7,10 @@ import { latestRecord, startOf } from '../../data/storage';
 import { CURRENT_EDITION } from '../../data/assumptions';
 import type { MyNumbers } from '../../domain';
 import {
+  OUTLOOK_YEARS,
+  addDays,
+  addMonths,
+  startOfDay,
   buildAiPrompt,
   checkReview,
   dayNumber,
@@ -54,8 +58,14 @@ async function copyText(text: string): Promise<boolean> {
 export function ReviewScreen({ data, settings, today, onSave }: Props) {
   const last = latestRecord(data.records);
   const year = today.getFullYear();
-  const thisYear = data.reviews.find((r) => r.year === year);
+  const todayIso = isoDate(today);
+  const doneToday = data.reviews.some((r) => r.date === todayIso);
   const minYieldPct = CURRENT_EDITION.review.minYieldPct;
+  const start = startOf(settings);
+  const targetOf = (y: number) => addDays(addMonths(start, y * 12), -1);
+  const yearChoices = OUTLOOK_YEARS.filter((y) => targetOf(y) >= startOfDay(today));
+  const choices = yearChoices.length ? yearChoices : [OUTLOOK_YEARS[OUTLOOK_YEARS.length - 1]];
+  const [years, setYears] = useState<number>(choices.includes(10 as never) ? 10 : choices[0]);
 
   const [price, setPrice] = useState(String(last?.price ?? CURRENT_EDITION.price));
   const [units, setUnits] = useState(last ? String(last.units) : '');
@@ -70,10 +80,11 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
   const inputsOk = p > 0 && sw10k != null;
   const check = inputsOk ? checkReview({ price: p, sw10k: sw10k!, minYield: minYieldPct / 100 }) : null;
 
-  const start = startOf(settings);
   const numbers: MyNumbers = {
     startDate: longDate(settings.startDate),
-    endDate: longDate(isoDate(planEndDate(start))),
+    years,
+    targetDate: longDate(isoDate(targetOf(years))),
+    planEndDate: longDate(isoDate(planEndDate(start))),
     dayNo: dayNumber(start, today),
     buyRule: frequencyLabel(settings.frequency, settings.amount),
     planTotal: monthlyAmount(settings.frequency, settings.amount) * 120,
@@ -96,7 +107,7 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
     if (!inputsOk) return;
     onSave({
       year,
-      date: isoDate(today),
+      date: todayIso,
       price: p,
       sw10k: sw10k!,
       daySwap: d,
@@ -109,11 +120,11 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
   return (
     <div className="screen">
       <header className="screen-head">
-        <h1>年に1回の点検</h1>
+        <h1>AIで点検</h1>
       </header>
       <p className="note">
-        毎年1月に、スワップの目安を確かめて、AIに10年後の予想を聞きます。
-        {thisYear ? `${year}年の点検は${shortDate(thisYear.date)}に記録してあります。` : ''}
+        スワップの目安を確かめて、AIに先の予想を聞きます。毎日でも、何度でも点検できます。
+        {doneToday ? '今日の点検は記録してあります。' : ''}
       </p>
 
       <section className="card">
@@ -183,9 +194,30 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
       </section>
 
       <section className="card">
-        <h2>3. AIに10年後を聞く</h2>
+        <h2>3. AIに{years}年後を聞く</h2>
+        <label className="field">
+          <span>何年後を聞く?(始めた日から)</span>
+          <div className="year-chips" role="radiogroup">
+            {choices.map((y) => (
+              <button
+                key={y}
+                type="button"
+                role="radio"
+                aria-checked={years === y}
+                className={years === y ? 'on' : ''}
+                onClick={() => setYears(y)}
+              >
+                {y}年後
+              </button>
+            ))}
+          </div>
+          <small>
+            {numbers.targetDate}
+            {years > 10 ? '(積立は10年で終わり、その後は持ち続ける前提)' : ''}
+          </small>
+        </label>
         <p className="note">
-          文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。このまま続けた場合の{numbers.endDate}の予想を教えてくれます。決めるのは、あなたです。
+          文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。このまま続けた場合の{numbers.targetDate}の予想を教えてくれます。決めるのは、あなたです。
         </p>
         <pre className="numbers">{myNumbersText(numbers)}</pre>
         <button className="secondary wide" onClick={copy}>
@@ -199,9 +231,9 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
       </section>
 
       <button className="primary" disabled={!inputsOk} onClick={save}>
-        {saved ? '記録しました' : '今年の点検を記録する'}
+        {saved ? '記録しました' : 'この点検を記録する'}
       </button>
-      <p className="note center">記録すると、その年の数字が残り、点検のバッジがもらえます。</p>
+      <p className="note center">記録すると、今日の数字が残ります(同じ日は上書き)。</p>
 
       {data.reviews.length > 0 && (
         <section className="card">
@@ -209,7 +241,7 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
           <table className="history">
             <thead>
               <tr>
-                <th>年</th>
+                <th>日付</th>
                 <th>年利</th>
                 <th>1日のスワップ</th>
                 <th>持っている量</th>
@@ -217,8 +249,8 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
             </thead>
             <tbody>
               {data.reviews.map((r) => (
-                <tr key={r.year}>
-                  <td>{r.year}</td>
+                <tr key={r.date}>
+                  <td>{`${r.date.slice(2, 4)}/${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))}`}</td>
                   <td>{pct(checkReview({ price: r.price, sw10k: r.sw10k }).yield)}</td>
                   <td>{num(r.daySwap ?? (r.units / 10000) * r.sw10k)}円</td>
                   <td>{num(r.units)}</td>

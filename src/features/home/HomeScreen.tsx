@@ -5,8 +5,8 @@ import type { AppData, Settings, StoredRecord } from '../../data/storage';
 import { latestRecord, startOf } from '../../data/storage';
 import {
   PLAN_MONTHS,
+  NO_TAX,
   dayNumber,
-  earnedBadges,
   estimateDeposit,
   evaluatePosition,
   frequencyLabel,
@@ -62,7 +62,7 @@ function MonthGrid({ monthNo }: { monthNo: number }) {
 }
 
 function Numbers({ record, settings }: { record: StoredRecord; settings: Settings }) {
-  const tax = settings.taxPct / 100;
+  const tax = NO_TAX;
   const cost = record.cost ?? estimateDeposit(startOf(settings), parseIsoDate(record.date), settings.frequency, settings.amount);
   const pos = evaluatePosition({
     units: record.units,
@@ -84,7 +84,7 @@ function Numbers({ record, settings }: { record: StoredRecord; settings: Setting
           {num(income.month)}
           <small>円/月</small>
         </div>
-        <div className="sub">1日 {num(income.day)}円・1年 {num(income.year)}円(税引前の目安)</div>
+        <div className="sub">1日 {num(income.day)}円・1年 {num(income.year)}円(今の水準での目安)</div>
       </section>
 
       <section className="card">
@@ -101,18 +101,18 @@ function Numbers({ record, settings }: { record: StoredRecord; settings: Setting
           <span>{yen(pos.value)}</span>
         </div>
         <div className="kv">
-          <span>スワップの合計(税引前)</span>
+          <span>スワップの合計</span>
           <span>{yen(record.swapTotal)}</span>
         </div>
       </section>
 
       <section className="card">
         <div className="kv">
-          <span>全部売ると(税引後)</span>
+          <span>全部売ると(評価額+スワップの合計)</span>
           <strong>{yen(pos.hand)}</strong>
         </div>
         <div className="kv">
-          <span>{settings.swapUse === 'FUND' ? '自分で入れたお金' : '入れたお金'}</span>
+          <span>入れたお金</span>
           <span>{yen(pos.own)}</span>
         </div>
         <div className="kv">
@@ -159,13 +159,6 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
   const next = nextStage(monthNo);
   const record = latestRecord(data.records);
   const depositNow = estimateDeposit(start, today, settings.frequency, settings.amount);
-  const badges = earnedBadges({
-    monthNo,
-    completed,
-    records: data.records,
-    reviews: data.reviews,
-    dropThreshold: settings.dropThresholdPct / 100,
-  });
 
   return (
     <div className="screen home">
@@ -216,8 +209,8 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
 
       {isReviewSeason(data, today, monthNo, completed) && (
         <button className="card season" onClick={onReview}>
-          <strong>1月は、年に1回の点検の月です</strong>
-          <span>スワップの目安を確かめて、AIに10年後の予想を聞いてみましょう ›</span>
+          <strong>今年はまだ、AIで点検していません</strong>
+          <span>スワップの目安を確かめて、AIに先の予想を聞けます ›</span>
         </button>
       )}
 
@@ -228,16 +221,6 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
           <p>
             らくつむのアプリの数字を写すと、ここに「木がくれる実」が出ます。
           </p>
-        </section>
-      )}
-
-      {badges.length > 0 && (
-        <section className="badges">
-          {badges.map((b) => (
-            <span key={b.id} className="badge" title={b.description}>
-              ★ {b.name}
-            </span>
-          ))}
         </section>
       )}
 

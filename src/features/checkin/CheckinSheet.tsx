@@ -24,7 +24,6 @@ export function CheckinSheet({ settings, previous, onSave, onClose }: Props) {
   const [price, setPrice] = useState(previous ? String(previous.price) : '');
   const [sw10k, setSw10k] = useState(String(previous?.sw10k ?? CURRENT_EDITION.sw10k));
   const [cost, setCost] = useState('');
-  const [own, setOwn] = useState('');
   const [more, setMore] = useState(false);
 
   const estimate = /^\d{4}-\d{2}-\d{2}$/.test(date)
@@ -39,7 +38,6 @@ export function CheckinSheet({ settings, previous, onSave, onClose }: Props) {
   const save = () => {
     if (!valid) return;
     const c = toNum(cost);
-    const o = toNum(own);
     onSave({
       date,
       units: u,
@@ -47,7 +45,6 @@ export function CheckinSheet({ settings, previous, onSave, onClose }: Props) {
       price: p,
       sw10k: s10,
       ...(c > 0 ? { cost: c } : {}),
-      ...(settings.swapUse === 'FUND' && o > 0 ? { own: o } : {}),
     });
   };
 
@@ -109,15 +106,6 @@ export function CheckinSheet({ settings, previous, onSave, onClose }: Props) {
               </div>
               <small>空のままなら、ルール({frequencyLabel(settings.frequency, settings.amount)})から見積もります。</small>
             </label>
-            {settings.swapUse === 'FUND' && (
-              <label className="field">
-                <span>自分で入れたお金の合計</span>
-                <div className="row">
-                  <input inputMode="numeric" placeholder="空のままなら自動で見積もり" value={own} onChange={(e) => setOwn(e.target.value)} />
-                  <span className="unit">円</span>
-                </div>
-              </label>
-            )}
           </>
         )}
 

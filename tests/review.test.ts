@@ -3,18 +3,18 @@ import type { AppData, StoredReview } from '../src/data/storage';
 import { emptyData, upsertReview } from '../src/data/storage';
 import { isReviewSeason } from '../src/features/home/HomeScreen';
 
-const review = (year: number, decision: StoredReview['decision'] = 'continue'): StoredReview => ({
-  year, date: `${year}-01-15`, decision, policy: 'calm', price: 3, sw10k: 24, units: 100000, swapTotal: 50000,
+const review = (year: number, date = `${year}-01-15`, units = 100000): StoredReview => ({
+  year, date, price: 3, sw10k: 24, units, swapTotal: 50000,
 });
 
-describe('点検の記録', () => {
-  it('同じ年は上書きし、新しい年が上に来る', () => {
-    let r = upsertReview([], review(2027));
-    r = upsertReview(r, review(2028));
-    r = upsertReview(r, review(2027, 'pause'));
-    expect(r.map((x) => [x.year, x.decision])).toEqual([
-      [2028, 'continue'],
-      [2027, 'pause'],
+describe('点検の記録(毎日でもよい)', () => {
+  it('同じ日は上書きし、別の日は残す。新しい日が上に来る', () => {
+    let r = upsertReview([], review(2027, '2027-01-15'));
+    r = upsertReview(r, review(2027, '2027-01-16'));
+    r = upsertReview(r, review(2027, '2027-01-15', 120000));
+    expect(r.map((x) => [x.date, x.units])).toEqual([
+      ['2027-01-16', 100000],
+      ['2027-01-15', 120000],
     ]);
   });
 });

@@ -5,7 +5,7 @@ import type { AppData } from '../src/data/storage';
 const data: AppData = {
   version: 1,
   disclaimerAccepted: true,
-  settings: { startDate: '2026-01-01', frequency: 'monthly', amount: 10000, swapUse: 'KEEP', taxPct: 20.315, dropThresholdPct: 10 },
+  settings: { startDate: '2026-01-01', frequency: 'monthly', amount: 10000, swapUse: 'KEEP' },
   records: [
     { date: '2026-11-28', units: 32000, swapTotal: 13000, price: 3.15, sw10k: 24 },
     { date: '2026-10-31', units: 29000, swapTotal: 11000, price: 3.3, sw10k: 24, cost: 100000 },
@@ -45,8 +45,17 @@ describe('データの控え', () => {
   it('壊れた記録があれば断る', () => {
     const bad = makeBackup({ ...data, records: [{ ...data.records[0], price: -1 }] });
     expect(roundTrip(bad).ok).toBe(false);
-    const badSettings = makeBackup({ ...data, settings: { ...data.settings!, swapUse: 'LEVERAGE' as never } });
+    const badSettings = makeBackup({ ...data, settings: { ...data.settings!, amount: -1 } });
     expect(roundTrip(badSettings).ok).toBe(false);
+  });
+
+  it('スワップの使い方は受け取って貯めるだけ。税率などの古い項目は読み捨てる', () => {
+    const odd = makeBackup({
+      ...data,
+      settings: { ...data.settings!, swapUse: 'FUND', taxPct: 50, dropThresholdPct: 30 } as never,
+    });
+    const r = roundTrip(odd);
+    expect(r.ok && r.data.settings).toEqual({ startDate: '2026-01-01', frequency: 'monthly', amount: 10000, swapUse: 'KEEP' });
   });
 
   it('前の形の控え(はじめた月・毎営業日の額)も、その月の1日・毎営業日として読み込める', () => {
@@ -54,7 +63,7 @@ describe('データの控え', () => {
     old.data.settings = { start: { year: 2026, month: 3 }, daily: 460, swapUse: 'KEEP', taxPct: 20.315, dropThresholdPct: 10 };
     const r = roundTrip(old);
     expect(r.ok && r.data.settings).toEqual({
-      startDate: '2026-03-01', frequency: 'daily', amount: 460, swapUse: 'KEEP', taxPct: 20.315, dropThresholdPct: 10,
+      startDate: '2026-03-01', frequency: 'daily', amount: 460, swapUse: 'KEEP',
     });
   });
 

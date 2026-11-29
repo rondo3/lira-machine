@@ -6,6 +6,7 @@ import { latestRecord, sortedRecords, startOf } from '../../data/storage';
 import type { Edition } from '../../data/assumptions';
 import type { ForecastResult, Scenario, YearMonth } from '../../domain';
 import {
+  NO_TAX,
   PLAN_MONTHS,
   addDays,
   addMonths,
@@ -102,7 +103,7 @@ export function historyAnnualChange(records: StoredRecord[]): number | null {
 
 export function buildOutlook(o: OutlookInput): OutlookResult {
   const { settings: st, edition: ed } = o;
-  const tax = st.taxPct / 100;
+  const tax = NO_TAX;
   const last = latestRecord(o.records);
   const price = last?.price ?? ed.price;
   const sw10k = last?.sw10k ?? ed.sw10k;
