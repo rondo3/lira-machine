@@ -2,7 +2,7 @@
 // 表示するのは予想と比較の結果だけ。行動はすすめない。
 
 import type { AiView, Settings, StoredRecord } from '../../data/storage';
-import { latestRecord, planMonthsOf, startOf } from '../../data/storage';
+import { editionAiView, latestRecord, planMonthsOf, startOf } from '../../data/storage';
 import type { Edition } from '../../data/assumptions';
 import type { ForecastResult, Scenario, YearMonth } from '../../domain';
 import {
@@ -79,11 +79,12 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
   const last = latestRecord(o.records);
   const price = last?.price ?? ed.price;
   const sw10k = last?.sw10k ?? ed.sw10k;
-  const v = o.aiView ?? ed.ai;
+  const v = o.aiView ?? editionAiView();
+  const decline = v.declinePct / 100;
   const scenario: Scenario =
     o.choice === 'manual'
       ? { kind: 'constant', annual: o.manualAnnualPct / 100 }
-      : { kind: 'ai', dep1: v.dep1Pct / 100, dep2: v.dep2Pct / 100, dep1Years: v.dep1Years, swapEnd: v.swapEndPct / 100 };
+      : { kind: 'ai', dep1: decline, dep2: decline, dep1Years: 0, swapEnd: v.swapEndPct / 100 };
   const declineAfter = scenario.kind === 'ai' ? scenario.dep2 : -scenario.annual;
   const start = startOf(st);
   const plan = planMonthsOf(st);

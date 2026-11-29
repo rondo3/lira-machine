@@ -39,12 +39,8 @@ export interface StoredRecord {
 
 /** 見通しで使う「AIの見立て」。AI点検で出してもらった数字を、ユーザーが入れる */
 export interface AiView {
-  /** リラが大きく下がる期間(今から何年) */
-  dep1Years: number;
-  /** その間の年間下落率(%) */
-  dep1Pct: number;
-  /** その後の年間下落率(%) */
-  dep2Pct: number;
+  /** リラの1年あたりの下落率(%)。上がる見立てならマイナス */
+  declinePct: number;
   /** 積立が終わるころのスワップ利回り(年%) */
   swapEndPct: number;
   /** いつ入れた数字か(YYYY-MM-DD)。年度版のままなら null */
@@ -104,27 +100,37 @@ export function normalizeSettings(v: unknown): Settings | null {
   return { startDate, frequency, amount, planYears };
 }
 
+/**
+ * 「最初の◯年は年a%、その後は年b%」の下がり方を、10年でならした1年あたりの下落率(%)にする。
+ * (例:2年18%→12% は、10年でならすと年約13.2%)
+ */
+export function averageDeclinePct(dep1Years: number, dep1Pct: number, dep2Pct: number): number {
+  const n1 = Math.max(0, Math.min(10, dep1Years));
+  const f = Math.pow(1 - dep1Pct / 100, n1) * Math.pow(1 - dep2Pct / 100, 10 - n1);
+  return Math.round((1 - Math.pow(f, 1 / 10)) * 1000) / 10;
+}
+
 /** 年度版の見立て(まだ自分で入れていないとき) */
 export function editionAiView(): AiView {
   const a = CURRENT_EDITION.ai;
-  return { dep1Years: a.dep1Years, dep1Pct: a.dep1Pct, dep2Pct: a.dep2Pct, swapEndPct: a.swapEndPct, asOf: null };
+  return { declinePct: averageDeclinePct(a.dep1Years, a.dep1Pct, a.dep2Pct), swapEndPct: a.swapEndPct, asOf: null };
 }
 
-/** 見立ての数字を確かめる(おかしな値なら null) */
+/**
+ * 見立ての数字を確かめる(おかしな値なら null)。
+ * 以前の4項目の形(期間・その間の下落率・その後の下落率・利回り)は、ならした下落率にして引き継ぐ。
+ */
 export function normalizeAiView(v: unknown): AiView | null {
   if (!v || typeof v !== 'object') return null;
   const a = v as Record<string, unknown>;
   const pctOk = (x: unknown): x is number => isNum(x) && x > -100 && x < 95;
-  if (!isNum(a.dep1Years) || a.dep1Years < 0 || a.dep1Years > 10) return null;
-  if (!pctOk(a.dep1Pct) || !pctOk(a.dep2Pct)) return null;
+  let declinePct: number | null = pctOk(a.declinePct) ? a.declinePct : null;
+  if (declinePct == null && isNum(a.dep1Years) && pctOk(a.dep1Pct) && pctOk(a.dep2Pct)) {
+    declinePct = averageDeclinePct(a.dep1Years, a.dep1Pct, a.dep2Pct);
+  }
+  if (declinePct == null) return null;
   if (!isNum(a.swapEndPct) || a.swapEndPct < -50 || a.swapEndPct > 100) return null;
-  return {
-    dep1Years: Math.round(a.dep1Years),
-    dep1Pct: a.dep1Pct,
-    dep2Pct: a.dep2Pct,
-    swapEndPct: a.swapEndPct,
-    asOf: isIsoDate(a.asOf) ? a.asOf : null,
-  };
+  return { declinePct, swapEndPct: a.swapEndPct, asOf: isIsoDate(a.asOf) ? a.asOf : null };
 }
 
 export function defaultSettings(today = new Date()): Settings {

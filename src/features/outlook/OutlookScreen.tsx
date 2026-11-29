@@ -36,7 +36,7 @@ function Kv({ k, v, cls }: { k: string; v: ReactNode; cls?: string }) {
 
 const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s));
 
-/** AIの見立て:AI点検で出してもらった4つの数字を入れる */
+/** AIの見立て:AI点検で出してもらった2つの数字を入れる */
 function AiViewEditor({
   view,
   swapNowPct,
@@ -52,18 +52,10 @@ function AiViewEditor({
 }) {
   const [editing, setEditing] = useState(false);
   const [f, setF] = useState({
-    dep1Years: String(view.dep1Years),
-    dep1Pct: String(view.dep1Pct),
-    dep2Pct: String(view.dep2Pct),
+    declinePct: String(view.declinePct),
     swapEndPct: String(view.swapEndPct),
   });
-  const draft = normalizeAiView({
-    dep1Years: toNum(f.dep1Years),
-    dep1Pct: toNum(f.dep1Pct),
-    dep2Pct: toNum(f.dep2Pct),
-    swapEndPct: toNum(f.swapEndPct),
-    asOf: isoDate(),
-  });
+  const draft = normalizeAiView({ declinePct: toNum(f.declinePct), swapEndPct: toNum(f.swapEndPct), asOf: isoDate() });
 
   const field = (key: keyof typeof f, label: string, unit: string, hint?: string) => (
     <label className="field">
@@ -80,7 +72,7 @@ function AiViewEditor({
     return (
       <div className="assume">
         <p className="ai-view">
-          リラの下落:今から{view.dep1Years}年は年{view.dep1Pct}%、その後は年{view.dep2Pct}%
+          リラの下落:1年あたり{view.declinePct}%
           <br />
           スワップの利回り:今の{swapNowPct.toFixed(0)}%から、{endYear}年ごろに{view.swapEndPct}%
         </p>
@@ -92,12 +84,7 @@ function AiViewEditor({
         <button
           className="secondary wide"
           onClick={() => {
-            setF({
-              dep1Years: String(view.dep1Years),
-              dep1Pct: String(view.dep1Pct),
-              dep2Pct: String(view.dep2Pct),
-              swapEndPct: String(view.swapEndPct),
-            });
+            setF({ declinePct: String(view.declinePct), swapEndPct: String(view.swapEndPct) });
             setEditing(true);
           }}
         >
@@ -110,11 +97,9 @@ function AiViewEditor({
   return (
     <div className="assume ai-edit">
       <p className="note">「AI点検」でAIが出した見立ての数字を入れてください。</p>
-      {field('dep1Years', 'リラが大きく下がる期間(今から)', '年')}
-      {field('dep1Pct', 'その間の1年あたりの下落率', '%')}
-      {field('dep2Pct', 'その後の1年あたりの下落率', '%', '上がる見立てなら、マイナスで入れます(例:−5)')}
+      {field('declinePct', 'リラの1年あたりの下落率', '%', '上がる見立てなら、マイナスで入れます(例:−5)')}
       {field('swapEndPct', `${endYear}年ごろのスワップ利回り`, '%/年')}
-      {!draft && <p className="warn-text">数字を確かめてください(期間は0〜10年、下落率は95%未満)。</p>}
+      {!draft && <p className="warn-text">数字を確かめてください(下落率は95%未満)。</p>}
       <div className="copy-row">
         <button
           className="secondary"

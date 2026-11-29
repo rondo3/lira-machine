@@ -22,7 +22,6 @@ import {
   frequencyLabel,
   myNumbersText,
   sw10kFromDaily,
-  OUTLOOK_YEARS,
   treeStage,
   nextStage,
   stageStartMonths,
@@ -234,8 +233,6 @@ describe('育成(経過月数だけで育つ)', () => {
 describe('AIで点検の文章', () => {
   const numbers = {
     startDate: '2026年1月1日',
-    years: 10,
-    targetDate: '2035年12月31日',
     planYears: 10,
     planEndDate: '2035年12月31日',
     dayNo: 333,
@@ -267,34 +264,23 @@ describe('AIで点検の文章', () => {
     ]);
   });
 
-  it('AIに送る文章は短く、10年後の予想だけを聞く', () => {
+  it('AIに送る文章は短く、設定した完成日の予想だけを聞く', () => {
     const t = buildAiPrompt(numbers);
-    expect(t).toContain('このまま続けた場合の2035年12月31日(開始から10年後)の予想');
+    expect(t).toContain('このまま続けた場合の2035年12月31日(完成の日・開始から10年後)の予想');
     expect(t).not.toContain('トルコリラマシーン');
     expect(t).not.toContain('資料');
     expect(t.length).toBeLessThan(450);
-    expect(t).toContain('③2035年ごろのスワップ利回り(年%)');
+    expect(t).toContain('②2035年ごろのスワップ利回り(年%)');
     expect(t.trimEnd().endsWith('(11月29日時点)')).toBe(true);
     expect(t).not.toMatch(/買い時|買うべき|売るべき/);
-    expect(t).not.toContain('買い足さずに');
   });
 
-  it('年数を選べる。10年より先は、積立が終わったあと持ち続ける前提を添える', () => {
-    expect(OUTLOOK_YEARS).toContain(10);
-    const t3 = buildAiPrompt({ ...numbers, years: 3, targetDate: '2028年12月31日' });
-    expect(t3).toContain('2028年12月31日(開始から3年後)');
-    const t20 = buildAiPrompt({ ...numbers, years: 20, targetDate: '2045年12月31日' });
-    expect(t20).toContain('2045年12月31日(開始から20年後)');
-    expect(t20).toContain('積立は2035年12月31日(10年)で終わり、その後は買い足さずに持ち続けます。');
-  });
-
-  it('完成を5年にしたら、文章もその年数になる', () => {
+  it('完成を5年にしたら、文章もその完成日と年数になる', () => {
     const five = { ...numbers, planYears: 5, planEndDate: '2030年12月31日', planTotal: 600_000 };
     expect(myNumbersText(five)).toContain('(5年で約600,000円)');
-    const t10 = buildAiPrompt({ ...five, years: 10, targetDate: '2035年12月31日' });
-    expect(t10).toContain('積立は2030年12月31日(5年)で終わり、その後は買い足さずに持ち続けます。');
-    expect(t10).toContain('③2030年ごろのスワップ利回り');
-    expect(buildAiPrompt({ ...five, years: 5, targetDate: '2030年12月31日' })).not.toContain('買い足さずに');
+    const t = buildAiPrompt(five);
+    expect(t).toContain('2030年12月31日(完成の日・開始から5年後)の予想');
+    expect(t).toContain('②2030年ごろのスワップ利回り');
   });
 });
 

@@ -1,5 +1,5 @@
 // AIで点検(CLAUDE.md 15.2)。
-// AIに「このまま続けたら◯年後どうなるか」を聞く短い文章を作ってコピーするだけ。売買はすすめない。
+// AIに「このまま続けたら完成日にどうなっているか」を聞く短い文章を作ってコピーするだけ。売買はすすめない。
 
 import { useState } from 'react';
 import type { AppData, Settings } from '../../data/storage';
@@ -7,9 +7,6 @@ import { latestRecord, planMonthsOf, startOf } from '../../data/storage';
 import { CURRENT_EDITION } from '../../data/assumptions';
 import type { MyNumbers } from '../../domain';
 import {
-  OUTLOOK_YEARS,
-  addDays,
-  addMonths,
   buildAiPrompt,
   dayNumber,
   estimateDeposit,
@@ -17,7 +14,6 @@ import {
   monthlyAmount,
   myNumbersText,
   planEndDate,
-  startOfDay,
   sw10kFromDaily,
 } from '../../domain';
 import { isoDate, longDate, shortDate } from '../../format';
@@ -57,11 +53,6 @@ export function ReviewScreen({ data, settings, today }: Props) {
   const last = latestRecord(data.records);
   const start = startOf(settings);
   const plan = planMonthsOf(settings);
-  const targetOf = (y: number) => addDays(addMonths(start, y * 12), -1);
-  const future = OUTLOOK_YEARS.filter((y) => targetOf(y) >= startOfDay(today));
-  const choices: number[] = future.length ? future : [OUTLOOK_YEARS[OUTLOOK_YEARS.length - 1]];
-  const [years, setYears] = useState<number>(choices.includes(settings.planYears) ? settings.planYears : choices[0]);
-
   const [price, setPrice] = useState(String(last?.price ?? CURRENT_EDITION.price));
   const [units, setUnits] = useState(last ? String(last.units) : '');
   const [daySwap, setDaySwap] = useState(last ? String(Math.round((last.units / 10000) * last.sw10k)) : '');
@@ -74,8 +65,6 @@ export function ReviewScreen({ data, settings, today }: Props) {
 
   const numbers: MyNumbers = {
     startDate: longDate(settings.startDate),
-    years,
-    targetDate: longDate(isoDate(targetOf(years))),
     planYears: settings.planYears,
     planEndDate: longDate(isoDate(planEndDate(start, plan))),
     dayNo: dayNumber(start, today),
@@ -102,35 +91,13 @@ export function ReviewScreen({ data, settings, today }: Props) {
         <h1>AIで点検</h1>
       </header>
       <p className="note">
-        文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。このまま続けた場合の{numbers.targetDate}の予想を教えてくれます。決めるのは、あなたです。
+        文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。このまま続けた場合の、完成の日({numbers.planEndDate})の予想を教えてくれます。決めるのは、あなたです。
       </p>
 
       <button className="primary" onClick={copy}>
         {copied === 'prompt' ? 'コピーしました' : 'AIに送る文章をコピー'}
       </button>
       {copied === 'error' && <p className="warn-text">コピーできませんでした。下の「AIに送る文章を見る」から、長押しで選んでください。</p>}
-
-      <section className="card">
-        <h2>何年後を聞く?</h2>
-        <div className="year-chips" role="radiogroup">
-          {choices.map((y) => (
-            <button
-              key={y}
-              type="button"
-              role="radio"
-              aria-checked={years === y}
-              className={years === y ? 'on' : ''}
-              onClick={() => setYears(y)}
-            >
-              {y}年後
-            </button>
-          ))}
-        </div>
-        <p className="note" style={{ marginTop: 6 }}>
-          始めた日から{years}年後:{numbers.targetDate}
-          {years > settings.planYears ? `(積立は${settings.planYears}年で終わり、その後は持ち続ける前提)` : ''}
-        </p>
-      </section>
 
       <section className="card">
         <h2>今の数字</h2>
@@ -174,7 +141,7 @@ export function ReviewScreen({ data, settings, today }: Props) {
           <pre>{prompt}</pre>
         </details>
         <p className="note" style={{ marginTop: 8 }}>
-          AIが最後に出す見立ての数字(①〜③)は、「見通し」の「AIの見立てを入れる」に入れてください。
+          AIが最後に出す見立ての数字(①②)は、「見通し」の「AIの見立てを入れる」に入れてください。
         </p>
       </section>
     </div>
