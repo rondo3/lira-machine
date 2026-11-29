@@ -301,6 +301,11 @@ select {
   max-width: 216px;
   margin-top: 6px;
 }
+.month-grid.wide {
+  grid-template-columns: repeat(24, 1fr);
+  max-width: 300px;
+  gap: 2px;
+}
 .month-grid span {
   aspect-ratio: 1;
   border-radius: 50%;
@@ -589,52 +594,6 @@ textarea {
 .two .field > span {
   font-size: 13px;
 }
-.checks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.checks li {
-  border-radius: 12px;
-  padding: 10px 12px 10px 38px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 14px;
-  background: #f4f7f1;
-}
-.checks li::before {
-  position: absolute;
-  left: 12px;
-  top: 10px;
-  font-weight: 700;
-}
-.checks li.ok::before {
-  content: '✓';
-  color: var(--green);
-}
-.checks li.hit {
-  background: #fbefe9;
-}
-.checks li.hit::before {
-  content: '!';
-  color: var(--red);
-}
-.checks li strong {
-  font-size: 15px;
-}
-.calm-note {
-  margin: 12px 0 0;
-  font-size: 14px;
-  background: #f8f4ea;
-  border-left: 4px solid var(--gold);
-  padding: 8px 12px;
-  border-radius: 0 10px 10px 0;
-}
 .numbers {
   font: inherit;
   font-size: 14px;
@@ -708,40 +667,6 @@ textarea {
   background: #f8f4ea;
   border-radius: 10px;
   padding: 10px;
-}
-.history {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.history th,
-.history td {
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--line);
-  text-align: right;
-}
-.history th:first-child,
-.history td:first-child,
-.history th:last-child,
-.history td:last-child {
-  text-align: left;
-}
-.history th {
-  font-size: 12px;
-  color: var(--muted);
-  font-weight: 600;
-}
-.season {
-  border: 1.5px solid var(--gold);
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: var(--text);
-}
-.season span {
-  font-size: 13px;
-  color: var(--muted);
 }
 
 /* ---------- 記録シート ---------- */

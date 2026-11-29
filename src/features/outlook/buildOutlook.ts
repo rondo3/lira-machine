@@ -2,11 +2,10 @@
 // 表示するのは予想と比較の結果だけ。行動はすすめない。
 
 import type { AiView, Settings, StoredRecord } from '../../data/storage';
-import { latestRecord, startOf } from '../../data/storage';
+import { latestRecord, planMonthsOf, startOf } from '../../data/storage';
 import type { Edition } from '../../data/assumptions';
 import type { ForecastResult, Scenario, YearMonth } from '../../domain';
 import {
-  PLAN_MONTHS,
   addDays,
   addMonths,
   compareYieldAndDecline,
@@ -56,7 +55,7 @@ export interface AfterCompletion {
 
 export interface OutlookResult {
   completed: boolean;
-  /** record = あなたの記録から / plan = はじめから10年続けた場合 */
+  /** record = あなたの記録から / plan = はじめから完成まで続けた場合 */
   basis: 'record' | 'plan';
   price: number;
   sw10k: number;
@@ -87,10 +86,11 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
       : { kind: 'ai', dep1: v.dep1Pct / 100, dep2: v.dep2Pct / 100, dep1Years: v.dep1Years, swapEnd: v.swapEndPct / 100 };
   const declineAfter = scenario.kind === 'ai' ? scenario.dep2 : -scenario.annual;
   const start = startOf(st);
-  const endDate = planEndDate(start);
+  const plan = planMonthsOf(st);
+  const endDate = planEndDate(start, plan);
   const end: YearMonth = { year: endDate.getFullYear(), month: endDate.getMonth() + 1 };
   const monthly = monthlyAmount(st.frequency, st.amount);
-  const deposit = (d: Date) => estimateDeposit(start, d, st.frequency, st.amount);
+  const deposit = (d: Date) => estimateDeposit(start, d, st.frequency, st.amount, plan);
 
   const afterFrom = (units: number, p: number, swap: number, cost: number, y: number, monthSwap0: number): AfterCompletion => {
     const sell = holdThenSell({ units, price: p, swap, cost, years: 10, d: declineAfter, y });
@@ -107,7 +107,7 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
   };
 
   // 完成後:予想はせず、記録から「これから」の減り方だけを出す
-  if (isCompleted(start, o.today) && last) {
+  if (isCompleted(start, o.today, plan) && last) {
     const cost = last.cost ?? deposit(parseIsoDate(last.date));
     return {
       completed: true,
@@ -116,26 +116,26 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
       sw10k,
       scenario,
       end,
-      firstMonthNo: PLAN_MONTHS,
+      firstMonthNo: plan,
       fc: null,
       after: afterFrom(last.units, price, last.swapTotal, cost, swapYield(sw10k, price), swapIncome(last.units, sw10k).month),
     };
   }
 
   const lastAt = last ? parseIsoDate(last.date) : null;
-  const atMonthNo = lastAt ? monthNumber(start, lastAt) : 0;
+  const atMonthNo = lastAt ? monthNumber(start, lastAt, plan) : 0;
   let fc: ForecastResult;
   let basis: 'record' | 'plan';
   let firstMonthNo: number;
 
-  if (last && lastAt && atMonthNo > 0 && monthNumber(start, o.today) > 0) {
+  if (last && lastAt && atMonthNo > 0 && monthNumber(start, o.today, plan) > 0) {
     // 記録した日が入っている「◯ヶ月目」の、残りの日の積立分を最初に買う
     const periodEnd = addDays(addMonths(start, atMonthNo), -1);
     fc = forecast({
       start: { units: last.units, cost: last.cost ?? deposit(lastAt), swap: last.swapTotal },
       price,
       sw10k,
-      months: Math.max(1, monthsRemaining(start, lastAt)),
+      months: Math.max(1, monthsRemaining(start, lastAt, plan)),
       monthly,
       firstBuyAmount: deposit(periodEnd) - deposit(lastAt),
       scenario,
@@ -143,7 +143,7 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
     basis = 'record';
     firstMonthNo = atMonthNo;
   } else {
-    fc = forecast({ start: { units: 0, cost: 0, swap: 0 }, price, sw10k, months: PLAN_MONTHS, monthly, scenario });
+    fc = forecast({ start: { units: 0, cost: 0, swap: 0 }, price, sw10k, months: plan, monthly, scenario });
     basis = 'plan';
     firstMonthNo = 1;
   }

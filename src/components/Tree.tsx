@@ -7,6 +7,7 @@ import { treeStage } from '../domain';
 export type TreeMood = 'calm' | 'happy' | 'sleep';
 
 interface Props {
+  /** 10年(120ヶ月)基準の育ち具合。growthMonth() で、設定の年数から換算した値を渡す */
   monthNo: number;
   mood: TreeMood;
 }
@@ -213,7 +214,7 @@ export function Tree({ monthNo, mood }: Props) {
       className={`tree tree--${mood}`}
       viewBox="0 0 300 300"
       role="img"
-      aria-label={`${stage.name}(${monthNo}ヶ月目)`}
+      aria-label={stage.name}
     >
       <ellipse cx={CX} cy={294} rx={78} ry={6} fill={C.navy} opacity={0.12} />
       <g className="tree-body">

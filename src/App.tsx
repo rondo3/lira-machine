@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AppData, Settings, StoredRecord } from './data/storage';
-import { defaultSettings, latestRecord, loadData, saveData, startOf, upsertRecord, upsertReview } from './data/storage';
+import { defaultSettings, latestRecord, loadData, planMonthsOf, saveData, startOf, upsertRecord } from './data/storage';
 import type { TreeMood } from './components/Tree';
 import { HomeScreen, stageMessage } from './features/home/HomeScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { CheckinSheet } from './features/checkin/CheckinSheet';
 import { OutlookScreen } from './features/outlook/OutlookScreen';
 import { ReviewScreen } from './features/review/ReviewScreen';
-import { BackupCard } from './features/settings/BackupCard';
 import { monthNumber } from './domain';
 import { isoDate } from './format';
 
 const VISIT_GREETINGS = ['会いに来てくれて、うれしい!', 'また会えたね', '今日も、ゆっくり育っています', '来てくれて、ありがとう'];
-const TAP_GREETINGS = ['えへへ', 'くすぐったい', 'のんびり育ってるよ', '10年後が楽しみだね'];
+const TAP_GREETINGS = ['えへへ', 'くすぐったい', 'のんびり育ってるよ', '完成が楽しみだね'];
 
 /** アプリを開いた時点で、今日はじめて来たかどうかを決める(放っておいても弱らない) */
 function initialVisit(data: AppData, today: Date): boolean {
@@ -65,23 +64,13 @@ export function App() {
           update({ ...data, settings: s, disclaimerAccepted: true });
           cheer('植えてくれて、ありがとう!');
         }}
-        backup={
-          <BackupCard
-            data={data}
-            importOnly
-            onExported={() => {}}
-            onImport={(d) => {
-              update({ ...d, lastVisit: new Date().toISOString() });
-              cheer('おかえりなさい!');
-            }}
-          />
-        }
       />
     );
   }
 
   const settings: Settings = data.settings;
-  const monthNo = monthNumber(startOf(settings), today);
+  const plan = planMonthsOf(settings);
+  const monthNo = monthNumber(startOf(settings), today, plan);
   const calmMood: TreeMood = monthNo === 0 ? 'sleep' : 'calm';
 
   return (
@@ -93,12 +82,8 @@ export function App() {
             settings={settings}
             today={today}
             mood={mood === 'happy' ? 'happy' : calmMood}
-            message={message ?? stageMessage(monthNo)}
+            message={message ?? stageMessage(monthNo, plan)}
             onCheckin={() => setCheckin(true)}
-            onReview={() => {
-              setView('review');
-              window.scrollTo(0, 0);
-            }}
             onTapTree={() => cheer(TAP_GREETINGS[Math.floor(Math.random() * TAP_GREETINGS.length)])}
           />
         )}
@@ -116,15 +101,7 @@ export function App() {
           />
         )}
         {view === 'review' && (
-          <ReviewScreen
-            data={data}
-            settings={settings}
-            today={today}
-            onSave={(r) => {
-              update({ ...data, reviews: upsertReview(data.reviews, r) });
-              cheer('点検してくれて、ありがとう!');
-            }}
-          />
+          <ReviewScreen data={data} settings={settings} today={today} />
         )}
         {view === 'settings' && (
           <SettingsScreen
@@ -135,13 +112,6 @@ export function App() {
               update({ ...data, settings: s });
               setView('home');
             }}
-            backup={
-              <BackupCard
-                data={data}
-                onExported={(at) => update({ ...data, lastExport: at })}
-                onImport={(d) => update({ ...d, lastVisit: new Date().toISOString() })}
-              />
-            }
           />
         )}
       </div>

@@ -1,4 +1,4 @@
-// 見通し(10年後の予想と、完成後のおこづかいの減り方)。
+// 見通し(完成したときの予想と、完成後のおこづかいの減り方)。
 // 予想は入力値と仮定にもとづく目安。行動はすすめない。
 
 import { useState } from 'react';
@@ -241,7 +241,7 @@ export function OutlookScreen({ data, settings, today, onSaveAiView, onResetAiVi
           <p className="note center">
             {o.basis === 'record' && last
               ? `${shortDate(last.date)}の記録から、${endLabel}まで${frequencyLabel(settings.frequency, settings.amount)}をつづけた場合`
-              : '記録がまだないので、はじめから10年つづけた場合の目安です'}
+              : `記録がまだないので、はじめから${settings.planYears}年つづけた場合の目安です`}
           </p>
 
           <section className="card fruit">

@@ -2,23 +2,24 @@
 // 表示するのは記録の計算結果だけ。売買をすすめる言葉は出さない。
 
 import type { AppData, Settings, StoredRecord } from '../../data/storage';
-import { latestRecord, startOf } from '../../data/storage';
+import { latestRecord, planMonthsOf, startOf } from '../../data/storage';
 import {
-  PLAN_MONTHS,
   dayNumber,
   estimateDeposit,
   evaluatePosition,
   frequencyLabel,
+  growthMonth,
   isCompleted,
   monthNumber,
   nextStage,
+  planEndDate,
   swapIncome,
   treeStage,
   yearNumber,
 } from '../../domain';
 import type { TreeMood } from '../../components/Tree';
 import { Tree } from '../../components/Tree';
-import { longDate, num, parseIsoDate, pct, shortDate, signedYen, yen } from '../../format';
+import { isoDate, longDate, num, parseIsoDate, pct, shortDate, signedYen, yen } from '../../format';
 
 interface Props {
   data: AppData;
@@ -27,12 +28,11 @@ interface Props {
   mood: TreeMood;
   message: string;
   onCheckin: () => void;
-  onReview: () => void;
   onTapTree: () => void;
 }
 
-export function stageMessage(monthNo: number): string {
-  switch (treeStage(monthNo).id) {
+export function stageMessage(monthNo: number, planMonths: number): string {
+  switch (treeStage(monthNo, planMonths).id) {
     case 'seed':
       return '土の中で、芽を出す準備をしています';
     case 'sprout':
@@ -46,14 +46,17 @@ export function stageMessage(monthNo: number): string {
     case 'big':
       return 'たくさんの実をつけています';
     case 'complete':
-      return '10年。みのりの木になりました';
+      return `年。みのりの木になりました`;
   }
 }
 
-function MonthGrid({ monthNo }: { monthNo: number }) {
+function MonthGrid({ monthNo, planMonths }: { monthNo: number; planMonths: number }) {
   return (
-    <div className="month-grid" aria-label={`120ヶ月のうち${monthNo}ヶ月`}>
-      {Array.from({ length: PLAN_MONTHS }, (_, i) => (
+    <div
+      className={planMonths > 120 ? 'month-grid wide' : 'month-grid'}
+      aria-label={`${planMonths}ヶ月のうち${monthNo}ヶ月`}
+    >
+      {Array.from({ length: planMonths }, (_, i) => (
         <span key={i} className={i < monthNo ? (i === monthNo - 1 ? 'on now' : 'on') : ''} />
       ))}
     </div>
@@ -61,7 +64,9 @@ function MonthGrid({ monthNo }: { monthNo: number }) {
 }
 
 function Numbers({ record, settings }: { record: StoredRecord; settings: Settings }) {
-  const cost = record.cost ?? estimateDeposit(startOf(settings), parseIsoDate(record.date), settings.frequency, settings.amount);
+  const cost =
+    record.cost ??
+    estimateDeposit(startOf(settings), parseIsoDate(record.date), settings.frequency, settings.amount, planMonthsOf(settings));
   const pos = evaluatePosition({ units: record.units, price: record.price, cost, swap: record.swapTotal });
   const income = swapIncome(record.units, record.sw10k);
   const recovered = Math.max(0, Math.min(1, pos.recoverRate));
@@ -135,21 +140,16 @@ function Numbers({ record, settings }: { record: StoredRecord; settings: Setting
   );
 }
 
-/** 1月で、はじめてから1ヶ月以上たち、今年の点検がまだなら true */
-export function isReviewSeason(data: AppData, today: Date, monthNo: number, completed: boolean): boolean {
-  return today.getMonth() === 0 && monthNo > 1 && !completed && !data.reviews.some((r) => r.year === today.getFullYear());
-}
-
-export function HomeScreen({ data, settings, today, mood, message, onCheckin, onReview, onTapTree }: Props) {
+export function HomeScreen({ data, settings, today, mood, message, onCheckin, onTapTree }: Props) {
   const start = startOf(settings);
-  const monthNo = monthNumber(start, today);
+  const plan = planMonthsOf(settings);
+  const monthNo = monthNumber(start, today, plan);
   const days = dayNumber(start, today);
-  const completed = isCompleted(start, today);
-  const stage = treeStage(monthNo);
-  const next = nextStage(monthNo);
+  const completed = isCompleted(start, today, plan);
+  const stage = treeStage(monthNo, plan);
+  const next = nextStage(monthNo, plan);
   const record = latestRecord(data.records);
-  const depositNow = estimateDeposit(start, today, settings.frequency, settings.amount);
-
+  const depositNow = estimateDeposit(start, today, settings.frequency, settings.amount, plan);
   return (
     <div className="screen home">
       <header className="topbar">
@@ -159,16 +159,16 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
       <section className="tree-card">
         <div className="bubble">{message}</div>
         <button className="tree-button" onClick={onTapTree} aria-label="木にさわる">
-          <Tree monthNo={monthNo} mood={mood} />
+          <Tree monthNo={growthMonth(monthNo, plan)} mood={mood} />
         </button>
         <div className="stage">
           <span className="stage-name">{stage.name}</span>
           <span className="progress">
-            {monthNo === 0 ? 'はじまる前' : completed ? '完成' : `${monthNo} / ${PLAN_MONTHS} ヶ月目`}
+            {monthNo === 0 ? 'はじまる前' : completed ? '完成' : `${monthNo} / ${plan} ヶ月目`}
           </span>
         </div>
         {next && monthNo > 0 && <div className="next">あと {next.inMonths}ヶ月で「{next.stage.name}」</div>}
-        <MonthGrid monthNo={monthNo} />
+        <MonthGrid monthNo={monthNo} planMonths={plan} />
       </section>
 
       <button className="primary" onClick={onCheckin}>
@@ -179,6 +179,12 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
         <div className="kv">
           <span>始めた日</span>
           <span>{longDate(settings.startDate)}</span>
+        </div>
+        <div className="kv">
+          <span>完成</span>
+          <span>
+            {settings.planYears}年後({longDate(isoDate(planEndDate(start, plan)))})
+          </span>
         </div>
         <div className="kv">
           <span>今日で</span>
@@ -196,13 +202,6 @@ export function HomeScreen({ data, settings, today, mood, message, onCheckin, on
           <span>{yen(depositNow)}</span>
         </div>
       </section>
-
-      {isReviewSeason(data, today, monthNo, completed) && (
-        <button className="card season" onClick={onReview}>
-          <strong>今年はまだ、AIで点検していません</strong>
-          <span>スワップの目安を確かめて、AIに先の予想を聞けます ›</span>
-        </button>
-      )}
 
       {record ? (
         <Numbers record={record} settings={settings} />

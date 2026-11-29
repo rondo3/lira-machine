@@ -2,22 +2,19 @@
 // レバレッジの入力欄は作らない(CLAUDE.md 2章)。
 
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import type { Settings } from '../../data/storage';
-import { startOf } from '../../data/storage';
+import { PLAN_YEAR_CHOICES, planMonthsOf, startOf } from '../../data/storage';
 import { DISCLAIMER } from '../../data/disclaimer';
 import { CURRENT_EDITION } from '../../data/assumptions';
 import type { Frequency } from '../../domain';
-import { dayNumber, monthlyAmount } from '../../domain';
-import { num } from '../../format';
+import { dayNumber, monthlyAmount, planEndDate } from '../../domain';
+import { isoDate, longDate, num } from '../../format';
 
 interface Props {
   initial: Settings;
   firstRun: boolean;
   onSave: (s: Settings) => void;
   onCancel?: () => void;
-  /** データの控え(書き出し・読み込み)の欄 */
-  backup?: ReactNode;
 }
 
 const FREQS: { v: Frequency; label: string; unit: string }[] = [
@@ -26,7 +23,7 @@ const FREQS: { v: Frequency; label: string; unit: string }[] = [
   { v: 'daily', label: '毎日(営業日)', unit: '1回(1日)の積立額' },
 ];
 
-export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: Props) {
+export function SettingsScreen({ initial, firstRun, onSave, onCancel }: Props) {
   const [s, setS] = useState<Settings>(initial);
   const [agreed, setAgreed] = useState(!firstRun);
   const amountOk = Number.isFinite(s.amount) && s.amount > 0;
@@ -47,7 +44,7 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
 
       {firstRun && (
         <p className="lead">
-          毎月1万円をトルコリラにして、10年つづける。
+          毎月1万円をトルコリラにして、決めた年数つづける。
           <br />
           その様子を、1本の木を育てるように見守るアプリです。
         </p>
@@ -62,6 +59,25 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
             {!dateOk ? '日付を入れてください' : days > 0 ? `今日で ${num(days)}日目です` : 'これから始める日です'}
           </small>
         </label>
+
+        <fieldset className="field">
+          <span>何年で完成?</span>
+          <div className="year-chips" role="radiogroup">
+            {PLAN_YEAR_CHOICES.map((y) => (
+              <button
+                key={y}
+                type="button"
+                role="radio"
+                aria-checked={s.planYears === y}
+                className={s.planYears === y ? 'on' : ''}
+                onClick={() => setS({ ...s, planYears: y })}
+              >
+                {y}年
+              </button>
+            ))}
+          </div>
+          <small>{dateOk ? `完成:${longDate(isoDate(planEndDate(startOf(s), planMonthsOf(s))))}` : ''}</small>
+        </fieldset>
 
         <fieldset className="field">
           <span>らくつむの積立の頻度</span>
@@ -97,7 +113,7 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
             {!amountOk
               ? '1円以上を入れてください'
               : s.frequency === 'monthly'
-                ? `1ヶ月 ${num(s.amount)}円・10年で ${num(s.amount * 120)}円`
+                ? `1ヶ月 ${num(s.amount)}円・${s.planYears}年で ${num(s.amount * planMonthsOf(s))}円`
                 : `1ヶ月あたり 約${num(monthlyAmount(s.frequency, s.amount))}円`}
           </small>
         </label>
@@ -124,7 +140,6 @@ export function SettingsScreen({ initial, firstRun, onSave, onCancel, backup }: 
         {firstRun ? '木を植える' : '保存する'}
       </button>
 
-      {backup}
     </div>
   );
 }

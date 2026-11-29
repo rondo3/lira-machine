@@ -10,6 +10,16 @@ export interface Settings {
   frequency: Frequency;
   /** 1回の積立額(円) */
   amount: number;
+  /** 何年で完成にするか(初期値10年) */
+  planYears: number;
+}
+
+/** 完成までの年数の候補 */
+export const PLAN_YEAR_CHOICES = [1, 2, 3, 5, 10, 15, 20] as const;
+
+/** 完成までの月数 */
+export function planMonthsOf(s: Settings): number {
+  return s.planYears * 12;
 }
 
 /** 木の様子の記録(らくつむのアプリの数字を写したもの) */
@@ -25,20 +35,6 @@ export interface StoredRecord {
   sw10k: number;
   /** 入金の合計(手入力で上書きしたときだけ) */
   cost?: number;
-}
-
-/** AIで点検したときの数字 */
-export interface StoredReview {
-  year: number;
-  /** YYYY-MM-DD */
-  date: string;
-  price: number;
-  /** 1万通貨あたり(1日分のスワップと持っている量から計算) */
-  sw10k: number;
-  units: number;
-  swapTotal: number;
-  /** 持っている全部の1日分のスワップ */
-  daySwap?: number;
 }
 
 /** 見通しで使う「AIの見立て」。AI点検で出してもらった数字を、ユーザーが入れる */
@@ -60,13 +56,10 @@ export interface AppData {
   disclaimerAccepted: boolean;
   settings: Settings | null;
   records: StoredRecord[];
-  reviews: StoredReview[];
   /** AIの見立て(入れていなければ年度版を使う) */
   aiView?: AiView;
   /** 最後にアプリを開いた日時(ISO) */
   lastVisit: string | null;
-  /** 最後に控えのファイルを書き出した日時(ISO) */
-  lastExport?: string;
 }
 
 const KEY = 'lira-machine:v1';
@@ -107,7 +100,8 @@ export function normalizeSettings(v: unknown): Settings | null {
   if (!startDate || !frequency || amount == null || amount <= 0) return null;
   const year = Number(startDate.slice(0, 4));
   if (year < 2000 || year > 2100) return null;
-  return { startDate, frequency, amount };
+  const planYears = PLAN_YEAR_CHOICES.find((y) => y === s.planYears) ?? 10;
+  return { startDate, frequency, amount, planYears };
 }
 
 /** 年度版の見立て(まだ自分で入れていないとき) */
@@ -139,25 +133,28 @@ export function defaultSettings(today = new Date()): Settings {
     startDate: `${today.getFullYear()}-${p(today.getMonth() + 1)}-${p(today.getDate())}`,
     frequency: 'monthly',
     amount: 10000,
+    planYears: 10,
   };
 }
 
 export function emptyData(): AppData {
-  return { version: 1, disclaimerAccepted: false, settings: null, records: [], reviews: [], lastVisit: null };
+  return { version: 1, disclaimerAccepted: false, settings: null, records: [], lastVisit: null };
 }
 
+/** 保存されたデータを読む。以前の版の項目(点検の記録・控えの日付など)は読み捨てる */
 export function loadData(): AppData {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyData();
-    const d = JSON.parse(raw) as AppData;
+    const d = JSON.parse(raw) as Partial<AppData> & { version?: number };
     if (d?.version !== 1) return emptyData();
-    const { aiView, settings, ...rest } = d;
-    const view = aiView ? normalizeAiView(aiView) : null;
+    const view = d.aiView ? normalizeAiView(d.aiView) : null;
     return {
-      ...emptyData(),
-      ...rest,
-      settings: settings ? normalizeSettings(settings) : null,
+      version: 1,
+      disclaimerAccepted: d.disclaimerAccepted === true,
+      settings: d.settings ? normalizeSettings(d.settings) : null,
+      records: Array.isArray(d.records) ? d.records : [],
+      lastVisit: typeof d.lastVisit === 'string' ? d.lastVisit : null,
       ...(view ? { aiView: view } : {}),
     };
   } catch {
@@ -182,9 +179,4 @@ export function latestRecord(records: StoredRecord[]): StoredRecord | null {
 /** 同じ日の記録は上書きする(古い日が先) */
 export function upsertRecord(records: StoredRecord[], r: StoredRecord): StoredRecord[] {
   return [...records.filter((x) => x.date !== r.date), r].sort((a, b) => a.date.localeCompare(b.date));
-}
-
-/** 同じ日の点検は上書きする(新しい日が先)。点検は毎日でもよい */
-export function upsertReview(reviews: StoredReview[], r: StoredReview): StoredReview[] {
-  return [...reviews.filter((x) => x.date !== r.date), r].sort((a, b) => b.date.localeCompare(a.date));
 }

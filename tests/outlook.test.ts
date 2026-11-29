@@ -8,6 +8,7 @@ const settings: Settings = {
   startDate: '2026-01-01',
   frequency: 'daily',
   amount: 460,
+  planYears: 10,
 };
 
 const rec = (date: string, units: number, swapTotal: number, price: number): StoredRecord => ({
@@ -28,6 +29,22 @@ describe('見通し', () => {
     expect(o.fc!.endPrice).toBeCloseTo(0.762, 2);
     // 税金は考えない:全部売ると = 評価額 + スワップの合計
     expect(o.fc!.hand).toBeCloseTo(o.fc!.value + o.fc!.swap);
+  });
+
+  it('完成を5年にすると、5年(60ヶ月)で計算する', () => {
+    const o = buildOutlook({ ...base, settings: { ...settings, frequency: 'monthly', amount: 10000, planYears: 5 }, records: [], today: new Date(2026, 10, 28) });
+    expect(o.fc!.timeline).toHaveLength(60);
+    expect(o.end).toEqual({ year: 2030, month: 12 });
+    expect(o.fc!.cost).toBe(600_000);
+    // 5年後(2031年)は完成後なので、予想はせず「これから」の減り方だけ
+    const done = buildOutlook({
+      ...base,
+      settings: { ...settings, planYears: 5 },
+      records: [rec('2031-02-01', 200000, 300000, 1.5)],
+      today: new Date(2031, 1, 1),
+    });
+    expect(done.completed).toBe(true);
+    expect(done.fc).toBeNull();
   });
 
   it('記録があれば、その月から最終月まで', () => {

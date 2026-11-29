@@ -25,7 +25,8 @@ import {
   OUTLOOK_YEARS,
   treeStage,
   nextStage,
-  checkReview,
+  stageStartMonths,
+  growthMonth,
   buildAiPrompt,
 } from '../src/domain';
 import a2026 from '../assumptions/2026.json';
@@ -207,24 +208,35 @@ describe('育成(経過月数だけで育つ)', () => {
     expect(nextStage(11)).toMatchObject({ stage: { id: 'young' }, inMonths: 1 });
     expect(nextStage(120)).toBeNull();
   });
+  it('完成までの年数に合わせて、段階が伸び縮みする', () => {
+    // 5年(60ヶ月):わかぎは6ヶ月目から、みのりは60ヶ月目
+    expect(stageStartMonths(60)).toEqual([0, 1, 2, 6, 18, 36, 60]);
+    expect(treeStage(30, 60).id).toBe('tree');
+    expect(treeStage(60, 60).id).toBe('complete');
+    expect(nextStage(5, 60)).toMatchObject({ stage: { id: 'young' }, inMonths: 1 });
+    // 20年(240ヶ月):わかぎは24ヶ月目から
+    expect(stageStartMonths(240)).toEqual([0, 2, 6, 24, 72, 144, 240]);
+    // 1年(12ヶ月)でも、段階は1ヶ月以上ずつ進む
+    const one = stageStartMonths(12);
+    expect(one[one.length - 1]).toBe(12);
+    one.slice(1).forEach((m, i) => expect(m).toBeGreaterThan(one[i]));
+  });
+  it('絵の育ち具合は10年基準に写す(5年の30ヶ月目 ≒ 10年の60ヶ月目)', () => {
+    expect(growthMonth(30, 60)).toBeCloseTo(60);
+    expect(growthMonth(60, 60)).toBe(120);
+    expect(growthMonth(0, 60)).toBe(0);
+    expect(growthMonth(36, 120)).toBe(36);
+    // 段階の中で、絵と段階の名前がずれない
+    for (let m = 1; m <= 60; m++) expect(treeStage(growthMonth(m, 60)).id).toBe(treeStage(m, 60).id);
+  });
 });
 
-describe('9章 年1回の点検', () => {
-  it('年利15%以上なら目安の範囲内', () => {
-    const r = checkReview({ price: 3.15, sw10k: 24 });
-    expect(r.belowMinYield).toBe(false);
-    expect(r.negativeSwap).toBe(false);
-  });
-  it('年利15%未満なら「休む」目安', () => {
-    expect(checkReview({ price: 3.15, sw10k: 12 }).belowMinYield).toBe(true);
-  });
-  it('マイナスなら「止める」目安', () => {
-    expect(checkReview({ price: 3.15, sw10k: -1 }).negativeSwap).toBe(true);
-  });
+describe('AIで点検の文章', () => {
   const numbers = {
     startDate: '2026年1月1日',
     years: 10,
     targetDate: '2035年12月31日',
+    planYears: 10,
     planEndDate: '2035年12月31日',
     dayNo: 333,
     buyRule: '毎月 10,000円',
@@ -274,6 +286,15 @@ describe('9章 年1回の点検', () => {
     const t20 = buildAiPrompt({ ...numbers, years: 20, targetDate: '2045年12月31日' });
     expect(t20).toContain('2045年12月31日(開始から20年後)');
     expect(t20).toContain('積立は2035年12月31日(10年)で終わり、その後は買い足さずに持ち続けます。');
+  });
+
+  it('完成を5年にしたら、文章もその年数になる', () => {
+    const five = { ...numbers, planYears: 5, planEndDate: '2030年12月31日', planTotal: 600_000 };
+    expect(myNumbersText(five)).toContain('(5年で約600,000円)');
+    const t10 = buildAiPrompt({ ...five, years: 10, targetDate: '2035年12月31日' });
+    expect(t10).toContain('積立は2030年12月31日(5年)で終わり、その後は買い足さずに持ち続けます。');
+    expect(t10).toContain('③2030年ごろのスワップ利回り');
+    expect(buildAiPrompt({ ...five, years: 5, targetDate: '2030年12月31日' })).not.toContain('買い足さずに');
   });
 });
 
