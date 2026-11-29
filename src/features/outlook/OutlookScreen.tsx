@@ -3,11 +3,11 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AppData, Settings } from '../../data/storage';
+import type { AiView, AppData, Settings } from '../../data/storage';
 import { CURRENT_EDITION } from '../../data/assumptions';
 import { LineChart } from '../../components/LineChart';
-import { num, pct, shortDate, signedYen, yen } from '../../format';
-import { latestRecord, startOf } from '../../data/storage';
+import { isoDate, num, pct, shortDate, signedYen, yen } from '../../format';
+import { editionAiView, latestRecord, normalizeAiView, startOf } from '../../data/storage';
 import { TONTON_BAND, frequencyLabel, swapYield } from '../../domain';
 import type { ScenarioChoice } from './buildOutlook';
 import { buildOutlook, monthLabelYM } from './buildOutlook';
@@ -16,6 +16,8 @@ interface Props {
   data: AppData;
   settings: Settings;
   today: Date;
+  onSaveAiView: (v: AiView) => void;
+  onResetAiView: () => void;
 }
 
 const C_HAND = '#B07A12';
@@ -32,9 +34,123 @@ function Kv({ k, v, cls }: { k: string; v: ReactNode; cls?: string }) {
   );
 }
 
-export function OutlookScreen({ data, settings, today }: Props) {
+const toNum = (s: string) => (s.trim() === '' ? NaN : Number(s));
+
+/** AIの見立て:AI点検で出してもらった4つの数字を入れる */
+function AiViewEditor({
+  view,
+  swapNowPct,
+  endYear,
+  onSave,
+  onReset,
+}: {
+  view: AiView;
+  swapNowPct: number;
+  endYear: number;
+  onSave: (v: AiView) => void;
+  onReset: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState({
+    dep1Years: String(view.dep1Years),
+    dep1Pct: String(view.dep1Pct),
+    dep2Pct: String(view.dep2Pct),
+    swapEndPct: String(view.swapEndPct),
+  });
+  const draft = normalizeAiView({
+    dep1Years: toNum(f.dep1Years),
+    dep1Pct: toNum(f.dep1Pct),
+    dep2Pct: toNum(f.dep2Pct),
+    swapEndPct: toNum(f.swapEndPct),
+    asOf: isoDate(),
+  });
+
+  const field = (key: keyof typeof f, label: string, unit: string, hint?: string) => (
+    <label className="field">
+      <span>{label}</span>
+      <div className="row">
+        <input inputMode="decimal" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+        <span className="unit">{unit}</span>
+      </div>
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+
+  if (!editing) {
+    return (
+      <div className="assume">
+        <p className="ai-view">
+          リラの下落:今から{view.dep1Years}年は年{view.dep1Pct}%、その後は年{view.dep2Pct}%
+          <br />
+          スワップの利回り:今の{swapNowPct.toFixed(0)}%から、{endYear}年ごろに{view.swapEndPct}%
+        </p>
+        <p className="note">
+          {view.asOf
+            ? `${shortDate(view.asOf)}に入れた数字です。`
+            : `${CURRENT_EDITION.label}の数字です。「AI点検」でAIに見立てを出してもらい、その数字を入れてください。`}
+        </p>
+        <button
+          className="secondary wide"
+          onClick={() => {
+            setF({
+              dep1Years: String(view.dep1Years),
+              dep1Pct: String(view.dep1Pct),
+              dep2Pct: String(view.dep2Pct),
+              swapEndPct: String(view.swapEndPct),
+            });
+            setEditing(true);
+          }}
+        >
+          AIの見立てを入れる
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="assume ai-edit">
+      <p className="note">「AI点検」でAIが出した見立ての数字を入れてください。</p>
+      {field('dep1Years', 'リラが大きく下がる期間(今から)', '年')}
+      {field('dep1Pct', 'その間の1年あたりの下落率', '%')}
+      {field('dep2Pct', 'その後の1年あたりの下落率', '%', '上がる見立てなら、マイナスで入れます(例:−5)')}
+      {field('swapEndPct', `${endYear}年ごろのスワップ利回り`, '%/年')}
+      {!draft && <p className="warn-text">数字を確かめてください(期間は0〜10年、下落率は95%未満)。</p>}
+      <div className="copy-row">
+        <button
+          className="secondary"
+          disabled={!draft}
+          onClick={() => {
+            if (draft) {
+              onSave(draft);
+              setEditing(false);
+            }
+          }}
+        >
+          保存する
+        </button>
+        <button className="link" onClick={() => setEditing(false)}>
+          やめる
+        </button>
+      </div>
+      {view.asOf && (
+        <button
+          className="link small"
+          onClick={() => {
+            onReset();
+            setEditing(false);
+          }}
+        >
+          {CURRENT_EDITION.label}の数字に戻す
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function OutlookScreen({ data, settings, today, onSaveAiView, onResetAiView }: Props) {
   const [choice, setChoice] = useState<ScenarioChoice>('ai');
   const [manualPct, setManualPct] = useState(-15);
+  const view = data.aiView ?? editionAiView();
   const o = buildOutlook({
     settings,
     records: data.records,
@@ -42,10 +158,10 @@ export function OutlookScreen({ data, settings, today }: Props) {
     choice,
     manualAnnualPct: Number.isFinite(manualPct) ? manualPct : 0,
     edition: CURRENT_EDITION,
+    aiView: view,
   });
   const last = latestRecord(data.records);
   const fc = o.fc;
-  const ai = CURRENT_EDITION.ai;
   const endLabel = `${o.end.year}年${o.end.month}月`;
 
   let chart = null;
@@ -91,7 +207,6 @@ export function OutlookScreen({ data, settings, today }: Props) {
           {(
             [
               ['ai', 'AIの見立て'],
-              ['history', '過去1年の変化'],
               ['manual', '自分で決める'],
             ] as const
           ).map(([v, label]) => (
@@ -100,23 +215,14 @@ export function OutlookScreen({ data, settings, today }: Props) {
             </button>
           ))}
         </div>
-        {o.scenario.kind === 'ai' && (
-          <p className="assume">
-            リラの下落:最初の{ai.dep1Years}年は年{ai.dep1Pct}%、その後は年{ai.dep2Pct}%
-            <br />
-            スワップの利回り:今の{pct(swapYield(o.sw10k, o.price), 0)}から、利下げで{ai.swapEndPct}%まで下がる
-            {o.fellBack && (
-              <>
-                <br />
-                <span className="warn-text">記録が約1年分たまると「過去1年の変化」が使えます。いまはAIの見立てで表示しています。</span>
-              </>
-            )}
-          </p>
-        )}
-        {choice === 'history' && o.scenario.kind === 'constant' && (
-          <p className="assume">
-            記録から見た過去1年の変化:年{pct(o.scenario.annual)}がつづく(スワップは今のまま)
-          </p>
+        {choice === 'ai' && (
+          <AiViewEditor
+            view={view}
+            swapNowPct={swapYield(o.sw10k, o.price) * 100}
+            endYear={o.end.year}
+            onSave={onSaveAiView}
+            onReset={onResetAiView}
+          />
         )}
         {choice === 'manual' && (
           <label className="field assume">
@@ -128,7 +234,6 @@ export function OutlookScreen({ data, settings, today }: Props) {
             <small>−15 なら、毎年15%ずつ下がる前提です。</small>
           </label>
         )}
-        <p className="note">{CURRENT_EDITION.label}の前提数値</p>
       </section>
 
       {fc && (

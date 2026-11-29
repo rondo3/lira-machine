@@ -1,6 +1,7 @@
 // 端末内(localStorage)への保存と読み込み。氏名・口座番号などは保存しない。
 
 import type { CheckinRecord, Frequency, ReviewRecord, SwapUse } from '../domain';
+import { CURRENT_EDITION } from './assumptions';
 
 export interface Settings {
   /** 始めた日(YYYY-MM-DD) */
@@ -80,8 +81,47 @@ export interface StoredReview extends ReviewRecord {
   memo?: string;
 }
 
+/** 見通しで使う「AIの見立て」。AI点検で出してもらった数字を、ユーザーが入れる */
+export interface AiView {
+  /** リラが大きく下がる期間(今から何年) */
+  dep1Years: number;
+  /** その間の年間下落率(%) */
+  dep1Pct: number;
+  /** その後の年間下落率(%) */
+  dep2Pct: number;
+  /** 積立が終わるころのスワップ利回り(年%) */
+  swapEndPct: number;
+  /** いつ入れた数字か(YYYY-MM-DD)。年度版のままなら null */
+  asOf: string | null;
+}
+
+/** 年度版の見立て(まだ自分で入れていないとき) */
+export function editionAiView(): AiView {
+  const a = CURRENT_EDITION.ai;
+  return { dep1Years: a.dep1Years, dep1Pct: a.dep1Pct, dep2Pct: a.dep2Pct, swapEndPct: a.swapEndPct, asOf: null };
+}
+
+/** 見立ての数字を確かめる(おかしな値なら null) */
+export function normalizeAiView(v: unknown): AiView | null {
+  if (!v || typeof v !== 'object') return null;
+  const a = v as Record<string, unknown>;
+  const pctOk = (x: unknown): x is number => isNum(x) && x > -100 && x < 95;
+  if (!isNum(a.dep1Years) || a.dep1Years < 0 || a.dep1Years > 10) return null;
+  if (!pctOk(a.dep1Pct) || !pctOk(a.dep2Pct)) return null;
+  if (!isNum(a.swapEndPct) || a.swapEndPct < -50 || a.swapEndPct > 100) return null;
+  return {
+    dep1Years: Math.round(a.dep1Years),
+    dep1Pct: a.dep1Pct,
+    dep2Pct: a.dep2Pct,
+    swapEndPct: a.swapEndPct,
+    asOf: isIsoDate(a.asOf) ? a.asOf : null,
+  };
+}
+
 export interface AppData {
   version: 1;
+  /** AIの見立て(入れていなければ年度版を使う) */
+  aiView?: AiView;
   disclaimerAccepted: boolean;
   settings: Settings | null;
   records: StoredRecord[];
@@ -114,7 +154,15 @@ export function loadData(): AppData {
     if (!raw) return emptyData();
     const d = JSON.parse(raw) as AppData;
     if (d?.version !== 1) return emptyData();
-    return { ...emptyData(), ...d, settings: d.settings ? normalizeSettings(d.settings) : null };
+    const aiView = d.aiView ? normalizeAiView(d.aiView) : null;
+    const { aiView: _drop, ...rest } = d;
+    void _drop;
+    return {
+      ...emptyData(),
+      ...rest,
+      settings: d.settings ? normalizeSettings(d.settings) : null,
+      ...(aiView ? { aiView } : {}),
+    };
   } catch {
     return emptyData();
   }

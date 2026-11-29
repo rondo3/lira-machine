@@ -217,7 +217,7 @@ export function ReviewScreen({ data, settings, today, onSave }: Props) {
           </small>
         </label>
         <p className="note">
-          文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。このまま続けた場合の{numbers.targetDate}の予想を教えてくれます。決めるのは、あなたです。
+          文章をコピーして、ふだん使っているAI(Claudeなど)に貼りつけてください。このまま続けた場合の{numbers.targetDate}の予想を教えてくれます。AIが最後に出す見立ての数字(①〜③)は、「見通し」の「AIの見立てを入れる」に入れてください。決めるのは、あなたです。
         </p>
         <pre className="numbers">{myNumbersText(numbers)}</pre>
         <button className="secondary wide" onClick={copy}>

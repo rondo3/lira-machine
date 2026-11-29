@@ -2,7 +2,8 @@
 // 表示するのは予想と比較の結果だけ。行動はすすめない。
 
 import type { Settings, StoredRecord } from '../../data/storage';
-import { latestRecord, sortedRecords, startOf } from '../../data/storage';
+import type { AiView } from '../../data/storage';
+import { latestRecord, startOf } from '../../data/storage';
 import type { Edition } from '../../data/assumptions';
 import type { ForecastResult, Scenario, YearMonth } from '../../domain';
 import {
@@ -27,7 +28,7 @@ import {
 } from '../../domain';
 import { parseIsoDate } from '../../format';
 
-export type ScenarioChoice = 'ai' | 'history' | 'manual';
+export type ScenarioChoice = 'ai' | 'manual';
 
 export interface OutlookInput {
   settings: Settings;
@@ -37,6 +38,8 @@ export interface OutlookInput {
   /** 手入力の年間変化率(%)。-15 なら毎年15%下落 */
   manualAnnualPct: number;
   edition: Edition;
+  /** AIの見立て(AI点検で出してもらい、ユーザーが入れた数字)。なければ年度版 */
+  aiView?: AiView;
 }
 
 export interface AfterCompletion {
@@ -61,10 +64,6 @@ export interface OutlookResult {
   price: number;
   sw10k: number;
   scenario: Scenario;
-  /** 過去1年の変化率(記録が足りなければ null) */
-  historyAnnual: number | null;
-  /** 選んだ前提が使えず、AIの見立てに切り替えた */
-  fellBack: boolean;
   /** 積立の最後の月 */
   end: YearMonth;
   /** 予想の0ヶ月目が、はじめてから何ヶ月目か */
@@ -79,49 +78,23 @@ export function monthLabelYM(start: Date, monthNo: number): YearMonth {
   return { year: d.getFullYear(), month: d.getMonth() + 1 };
 }
 
-/** いちばん新しい記録と、その約1年前(300〜430日前)の記録から、年間変化率を出す */
-export function historyAnnualChange(records: StoredRecord[]): number | null {
-  const s = sortedRecords(records);
-  const last = s[s.length - 1];
-  if (!last) return null;
-  const lastT = parseIsoDate(last.date).getTime();
-  let best: StoredRecord | null = null;
-  let bestGap = Infinity;
-  for (const r of s) {
-    const days = (lastT - parseIsoDate(r.date).getTime()) / 86400000;
-    if (days < 300 || days > 430 || r.price <= 0) continue;
-    const gap = Math.abs(days - 365);
-    if (gap < bestGap) {
-      best = r;
-      bestGap = gap;
-    }
-  }
-  if (!best) return null;
-  const days = (lastT - parseIsoDate(best.date).getTime()) / 86400000;
-  return Math.pow(last.price / best.price, 365 / days) - 1;
-}
-
 export function buildOutlook(o: OutlookInput): OutlookResult {
   const { settings: st, edition: ed } = o;
   const tax = NO_TAX;
   const last = latestRecord(o.records);
   const price = last?.price ?? ed.price;
   const sw10k = last?.sw10k ?? ed.sw10k;
-  const historyAnnual = historyAnnualChange(o.records);
-  const ai: Scenario = {
-    kind: 'ai',
-    dep1: ed.ai.dep1Pct / 100,
-    dep2: ed.ai.dep2Pct / 100,
+  const v = o.aiView ?? {
     dep1Years: ed.ai.dep1Years,
-    swapEnd: ed.ai.swapEndPct / 100,
+    dep1Pct: ed.ai.dep1Pct,
+    dep2Pct: ed.ai.dep2Pct,
+    swapEndPct: ed.ai.swapEndPct,
+    asOf: null,
   };
-  let scenario: Scenario = ai;
-  let fellBack = false;
-  if (o.choice === 'manual') scenario = { kind: 'constant', annual: o.manualAnnualPct / 100 };
-  if (o.choice === 'history') {
-    if (historyAnnual != null) scenario = { kind: 'constant', annual: Math.max(-0.95, historyAnnual) };
-    else fellBack = true;
-  }
+  const scenario: Scenario =
+    o.choice === 'manual'
+      ? { kind: 'constant', annual: o.manualAnnualPct / 100 }
+      : { kind: 'ai', dep1: v.dep1Pct / 100, dep2: v.dep2Pct / 100, dep1Years: v.dep1Years, swapEnd: v.swapEndPct / 100 };
   const declineAfter = scenario.kind === 'ai' ? scenario.dep2 : -scenario.annual;
   const start = startOf(st);
   const endDate = planEndDate(start);
@@ -154,8 +127,6 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
       price,
       sw10k,
       scenario,
-      historyAnnual,
-      fellBack,
       end,
       firstMonthNo: PLAN_MONTHS,
       fc: null,
@@ -219,8 +190,6 @@ export function buildOutlook(o: OutlookInput): OutlookResult {
     price,
     sw10k,
     scenario,
-    historyAnnual,
-    fellBack,
     end,
     firstMonthNo,
     fc,

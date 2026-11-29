@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildOutlook, historyAnnualChange, monthLabelYM } from '../src/features/outlook/buildOutlook';
+import { buildOutlook, monthLabelYM } from '../src/features/outlook/buildOutlook';
 import type { Settings, StoredRecord } from '../src/data/storage';
+import { normalizeAiView } from '../src/data/storage';
 import { CURRENT_EDITION } from '../src/data/assumptions';
 
 const settings: Settings = {
@@ -65,16 +66,28 @@ describe('見通し', () => {
     expect(o.after.halfLife).toBeCloseTo(5.42, 1);
   });
 
-  it('過去1年の変化率は、約1年前の記録との比較', () => {
-    const r = [rec('2025-11-28', 1, 0, 4.0), rec('2026-05-28', 1, 0, 3.6), rec('2026-11-28', 1, 0, 3.2)];
-    expect(historyAnnualChange(r)).toBeCloseTo(-0.2, 2);
-    expect(historyAnnualChange([rec('2026-11-28', 1, 0, 3.2)])).toBeNull();
+  it('AIの見立ては、自分で入れた数字を使う(入れていなければ年度版)', () => {
+    const today = new Date(2026, 10, 28);
+    const def = buildOutlook({ ...base, records: [], today });
+    expect(def.scenario).toMatchObject({ kind: 'ai', dep1: 0.18, dep2: 0.12, dep1Years: 2, swapEnd: 0.12 });
+    const mine = buildOutlook({
+      ...base,
+      records: [],
+      today,
+      aiView: { dep1Years: 3, dep1Pct: 20, dep2Pct: 10, swapEndPct: 15, asOf: '2027-01-10' },
+    });
+    expect(mine.scenario).toMatchObject({ kind: 'ai', dep1: 0.2, dep2: 0.1, dep1Years: 3, swapEnd: 0.15 });
+    expect(mine.fc!.endYield).toBeCloseTo(0.15);
+    // 3年 年20% → 7年 年10% の下落
+    expect(mine.fc!.endPrice).toBeCloseTo(3.15 * 0.8 ** 3 * 0.9 ** 7, 2);
+    expect(mine.after.d).toBeCloseTo(0.1);
   });
 
-  it('記録が足りないと「過去1年」はAIの見立てに切り替える', () => {
-    const o = buildOutlook({ ...base, choice: 'history', records: [], today: new Date(2026, 10, 28) });
-    expect(o.fellBack).toBe(true);
-    expect(o.scenario.kind).toBe('ai');
+  it('見立ての数字の確かめ', () => {
+    expect(normalizeAiView({ dep1Years: 2, dep1Pct: 18, dep2Pct: 12, swapEndPct: 12, asOf: null })).not.toBeNull();
+    expect(normalizeAiView({ dep1Years: 11, dep1Pct: 18, dep2Pct: 12, swapEndPct: 12 })).toBeNull();
+    expect(normalizeAiView({ dep1Years: 2, dep1Pct: 99, dep2Pct: 12, swapEndPct: 12 })).toBeNull();
+    expect(normalizeAiView({ dep1Years: 2, dep1Pct: 18, dep2Pct: -5, swapEndPct: 12 })?.dep2Pct).toBe(-5);
   });
 
   it('手入力 0%/年なら、レートは変わらず半分にもならない', () => {

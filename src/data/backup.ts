@@ -2,7 +2,7 @@
 // 読み込むファイルは信用せず、知っている項目だけを取り出して確かめる。
 
 import type { AppData, PolicyView, StoredRecord, StoredReview } from './storage';
-import { normalizeSettings } from './storage';
+import { normalizeAiView, normalizeSettings } from './storage';
 
 export const BACKUP_APP = 'lira-machine';
 
@@ -99,6 +99,7 @@ export function parseBackup(text: string): ParseResult {
       reviews: (reviews as StoredReview[]).sort((a, b) => b.date.localeCompare(a.date)),
       lastVisit: typeof d.lastVisit === 'string' ? d.lastVisit : null,
       ...(typeof d.lastExport === 'string' ? { lastExport: d.lastExport } : {}),
+      ...(normalizeAiView(d.aiView) ? { aiView: normalizeAiView(d.aiView)! } : {}),
     },
   };
 }

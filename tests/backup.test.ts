@@ -67,6 +67,12 @@ describe('データの控え', () => {
     });
   });
 
+  it('AIの見立ても控えに入り、読み込める', () => {
+    const aiView = { dep1Years: 3, dep1Pct: 20, dep2Pct: 10, swapEndPct: 15, asOf: '2027-01-10' };
+    const r = roundTrip(makeBackup({ ...data, aiView }));
+    expect(r.ok && r.data.aiView).toEqual(aiView);
+  });
+
   it('ファイル名', () => {
     expect(backupFileName(new Date(2026, 10, 28))).toBe('torkorira-machine-20261128.json');
   });

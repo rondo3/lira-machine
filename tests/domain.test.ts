@@ -328,7 +328,8 @@ describe('9章 年1回の点検', () => {
     expect(t).toContain('このまま続けた場合の2035年12月31日(開始から10年後)の予想');
     expect(t).not.toContain('トルコリラマシーン');
     expect(t).not.toContain('資料');
-    expect(t.length).toBeLessThan(400);
+    expect(t.length).toBeLessThan(450);
+    expect(t).toContain('③2035年ごろのスワップ利回り(年%)');
     expect(t.trimEnd().endsWith('(11月29日時点)')).toBe(true);
     expect(t).not.toMatch(/買い時|買うべき|売るべき/);
     expect(t).not.toContain('買い足さずに');

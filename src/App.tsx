@@ -102,7 +102,19 @@ export function App() {
             onTapTree={() => cheer(TAP_GREETINGS[Math.floor(Math.random() * TAP_GREETINGS.length)])}
           />
         )}
-        {view === 'outlook' && <OutlookScreen data={data} settings={settings} today={today} />}
+        {view === 'outlook' && (
+          <OutlookScreen
+            data={data}
+            settings={settings}
+            today={today}
+            onSaveAiView={(v) => update({ ...data, aiView: v })}
+            onResetAiView={() => {
+              const { aiView: _old, ...rest } = data;
+              void _old;
+              update(rest);
+            }}
+          />
+        )}
         {view === 'review' && (
           <ReviewScreen
             data={data}

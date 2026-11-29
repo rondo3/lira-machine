@@ -101,8 +101,15 @@ export function buildAiPrompt(n: MyNumbers): string {
   return `トルコリラ円を積み立てています。最新のレート・スワップ・トルコの金利とインフレの見通しを調べて、このまま続けた場合の${n.targetDate}(開始から${n.years}年後)の予想を教えてください。${after}
 ・レート/持っている量/評価額/スワップの合計/月額スワップ
 ・全部売った場合の手元(税金は考えない)と、入金の合計との差
+最後に、予想に使った見立てを数字で示してください。
+①リラが大きく下がる期間(今から何年)と、その間の年間下落率 ②その後の年間下落率 ③${planEndYear(n)}年ごろのスワップ利回り(年%)
 情報源と日付も示してください。
 
 ${myNumbersText(n)}`;
+}
+
+/** 「2035年12月31日」→ 2035 */
+function planEndYear(n: MyNumbers): string {
+  return n.planEndDate.split('年')[0];
 }
 
